@@ -107,3 +107,28 @@ def test_stock_physique_jamais_negatif(base, magasin):
     with pytest.raises(services.ErreurStock):
         services.mouvement(Article.objects.get(ref="M10A"), "expedition", -2, magasin)
     assert stock("M10A").physique == 1
+
+
+def test_reallocation_ne_reprend_jamais_une_reservation_et_est_tracee(base, magasin):
+    import datetime
+    from core.models import JournalAudit
+    fixer("15800", 3)
+    servie = commande_confirmee("15800", 3, datetime.date(2027, 3, 1))  # peu prioritaire mais déjà réservée
+    prioritaire = commande_confirmee("15800", 4, datetime.date(2027, 1, 1))  # plus prioritaire, rien de réservé
+    assert (servie.lignes.get().qte_reservee, prioritaire.lignes.get().qte_reservee) == (3, 0)
+    services.entree(Article.objects.get(ref="15800"), 2, magasin, "Réassort")
+    # la réservation existante est conservée ; seule la quantité en attente est servie
+    assert (servie.lignes.get().qte_reservee, prioritaire.lignes.get().qte_reservee) == (3, 2)
+    m = MouvementStock.objects.get(article__ref="15800", type="reservation")
+    assert (m.quantite, m.variation_reserve, m.document, m.utilisateur) == (0, 2, prioritaire.numero, magasin)
+    assert "Réassort" in m.motif
+    e = JournalAudit.objects.get(action="action", parent_type="Commande", parent_id=str(prioritaire.pk), message__startswith="Réallocation")
+    assert prioritaire.numero in e.message and "15800" in e.message
+
+
+def test_reprise_de_reservation_tracee(base, magasin):
+    fixer("16980", 4)
+    cmd = commande_confirmee("16980", 4)
+    services.correction(Article.objects.get(ref="16980"), 1, magasin, "Comptage")
+    m = MouvementStock.objects.get(article__ref="16980", type="liberation")
+    assert (m.variation_reserve, m.document) == (-3, cmd.numero)

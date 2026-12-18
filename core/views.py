@@ -39,8 +39,12 @@ def tableau_de_bord(request):
         brouillons = Commande.objects.filter(statut="brouillon").select_related("client").prefetch_related("lignes")
         a_verifier = [c for c in brouillons if c.a_verifier]
         confirmees_mois = actives.filter(confirmee_le__date__gte=debut_mois).prefetch_related("lignes")
+        from stock.services import STATUTS_OUVERTS as _ouverts
+        en_retard = [c for c in Commande.objects.filter(statut__in=_ouverts, date_livraison__lt=aujourd_hui)
+                     .select_related("client").prefetch_related("lignes").order_by("date_livraison")
+                     if any(l.reliquat for l in c.lignes.all())]
         ctx.update(
-            commandes_du_jour=du_jour,
+            commandes_en_retard=en_retard,
             commandes_a_verifier=a_verifier,
             montant_confirme_mois=sum((c.totaux()["ht"] for c in confirmees_mois), 0),
             nb_confirmees_mois=confirmees_mois.count(),

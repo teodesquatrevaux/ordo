@@ -45,9 +45,25 @@ def lignes_en_attente(article):
     return [l for l in lignes if l.reliquat > 0]
 
 
+def _tracer_reservation(stock, ligne, quantite, origine, utilisateur=None):
+    """Trace une réservation ajoutée (> 0) ou reprise (< 0) : journal des mouvements et journal d'audit."""
+    from core.audit import enregistrer
+
+    cmd = ligne.commande
+    if quantite > 0:
+        texte = f"Réallocation ({origine}) : {quantite} × {stock.article.ref} réservé(s) pour {cmd.numero}"
+    else:
+        texte = f"Réservation reprise ({origine}) : {-quantite} × {stock.article.ref} retiré(s) à {cmd.numero}"
+    MouvementStock.objects.create(article=stock.article, type="reservation" if quantite > 0 else "liberation", quantite=0,
+                                  variation_reserve=quantite, stock_apres=stock.physique, document=cmd.numero,
+                                  motif=texte[:200], utilisateur=utilisateur)
+    enregistrer(ligne, "action", message=texte, parent=cmd)
+
+
 @transaction.atomic
-def reallouer(article):
-    """Réserve le stock disponible pour les lignes en attente. Renvoie la liste des (ligne, quantité ajoutée)."""
+def reallouer(article, origine="stock libéré", utilisateur=None):
+    """Réserve le stock disponible pour les quantités en attente (manques) des lignes ouvertes, par priorité.
+    Ne retire jamais une réservation existante. Renvoie la liste des (ligne, quantité ajoutée)."""
     stock = _stock(article)
     libre = stock.disponible
     servis = []
@@ -66,11 +82,13 @@ def reallouer(article):
         if libre <= 0:
             break
     stock.save()
+    for ligne, q in servis:
+        _tracer_reservation(stock, ligne, q, origine, utilisateur)
     return servis
 
 
 @transaction.atomic
-def desallouer_excedent(article):
+def desallouer_excedent(article, origine="correction de stock", utilisateur=None):
     """Si le réservé dépasse le physique (correction à la baisse), reprend les réservations les moins prioritaires."""
     stock = _stock(article)
     excedent = stock.reserve - stock.physique
@@ -90,6 +108,8 @@ def desallouer_excedent(article):
             break
     stock.reserve = max(stock.reserve, 0)
     stock.save()
+    for ligne, q in repris:
+        _tracer_reservation(stock, ligne, -q, origine, utilisateur)
     return repris
 
 
@@ -98,7 +118,7 @@ def entree(article, quantite, utilisateur=None, motif="", type_="entree", docume
     if quantite <= 0:
         raise ErreurStock("La quantité d'une entrée doit être positive.")
     m = mouvement(article, type_, quantite, utilisateur, document, motif)
-    return m, reallouer(article)
+    return m, reallouer(article, f"entrée de stock : {motif or type_}", utilisateur)
 
 
 @transaction.atomic
@@ -126,5 +146,21 @@ def correction(article, nouvelle_quantite, utilisateur=None, motif=""):
         raise ErreurStock("La quantité comptée est égale au stock actuel : aucune correction.")
     m = mouvement(article, "correction", ecart, utilisateur, motif=motif)
     if ecart > 0:
-        return m, reallouer(article), []
-    return m, [], desallouer_excedent(article)
+        return m, reallouer(article, f"correction de stock : {motif}", utilisateur), []
+    return m, [], desallouer_excedent(article, f"correction de stock : {motif}", utilisateur)
+
+
+def cle_priorite(commande):
+    """Ordre de service des commandes : date de livraison souhaitée (vide en dernier), confirmation, numéro."""
+    import datetime
+    return (commande.date_livraison or datetime.date.max,
+            commande.confirmee_le or datetime.datetime.max.replace(tzinfo=datetime.timezone.utc), commande.id)
+
+
+def attentes_prioritaires(article, commande):
+    """Lignes d'autres commandes plus prioritaires que « commande » qui attendent ce stock (manque > 0)."""
+    from ventes.models import LigneCommande
+    lignes = (LigneCommande.objects.filter(article=article, commande__statut__in=STATUTS_OUVERTS)
+              .exclude(commande=commande).select_related("commande"))
+    ref = cle_priorite(commande)
+    return [l for l in lignes if l.manque > 0 and cle_priorite(l.commande) < ref]

@@ -147,7 +147,7 @@ def liberer_reservations(commande):
             ligne.save()
             liberes.append(ligne.article)
     for article in liberes:
-        reallouer(article)
+        reallouer(article, f"réservations libérées par {commande.numero} ({commande.get_statut_display().lower()})")
 
 
 @transaction.atomic

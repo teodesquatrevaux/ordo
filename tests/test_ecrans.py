@@ -300,3 +300,13 @@ def test_mouvement_stock_ecran(client, demo_complete):
     client.post(f"/stock/articles/{a.pk}/", {"action": "entree", "quantite": "5", "motif": "Retour client"})
     a.stock.refresh_from_db()
     assert a.stock.physique == physique + 5
+
+
+
+def test_retards_sur_le_tableau_de_bord_adv(client, demo_complete):
+    connecter(client, "adv@demo.test")
+    page = client.get("/").content.decode()
+    assert "Commandes en retard de livraison" in page
+    en_retard = [c for c in Commande.objects.filter(statut__in=["confirmee", "partiellement_expediee", "en_preparation"])
+                 if c.date_livraison and c.reste_a_livrer]
+    assert en_retard and en_retard[0].numero in page

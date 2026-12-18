@@ -103,6 +103,10 @@ class Commande(models.Model):
         return {"ht": ht.quantize(DEUX), "tva": tva, "ttc": (ht + tva).quantize(DEUX), "details_tva": details}
 
     @property
+    def reste_a_livrer(self):
+        return sum(l.reliquat for l in self.lignes.all())
+
+    @property
     def total_ht(self):
         return self.totaux()["ht"]
 

@@ -38,6 +38,15 @@
         </tbody>
       </table>
     </div>
+    <div class="carte mb-3" {% if commandes_en_retard %}style="border-color:#dc3545"{% endif %}>
+      <div class="entete"><strong>Commandes en retard de livraison ({{ commandes_en_retard|length }})</strong><span class="small text-secondary">Date souhaitée dépassée, reste à livrer</span></div>
+      <table class="table table-hover">
+        <thead><tr><th>Commande</th><th>Client</th><th>Livraison souhaitée</th><th>Statut</th><th class="num">Reste</th></tr></thead>
+        <tbody>{% for c in commandes_en_retard|slice:":10" %}<tr><td><a href="{% url 'commande' c.pk %}">{{ c.numero }}</a></td><td>{{ c.nom_client }}</td><td class="text-danger">{{ c.date_livraison|date:"d/m/Y" }}</td><td>{% badge_statut c.statut c.get_statut_display %}</td>
+          <td class="num">{{ c.reste_a_livrer }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-secondary">Aucune commande en retard.</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
     <div class="carte">
       <div class="entete"><strong>Commandes du jour</strong></div>
       <table class="table table-hover">

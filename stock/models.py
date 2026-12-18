@@ -31,12 +31,15 @@ class MouvementStock(models.Model):
         ("reception", "Réception fournisseur"),
         ("expedition", "Expédition client"),
         ("retour", "Retour client"),
+        ("reservation", "Réservation (réallocation)"),
+        ("liberation", "Réservation reprise"),
     ]
     date = models.DateTimeField(auto_now_add=True, db_index=True)
     article = models.ForeignKey("catalogue.Article", on_delete=models.PROTECT, related_name="mouvements")
     type = models.CharField("type", max_length=20, choices=TYPES)
     quantite = models.IntegerField("quantité (signée)")
     stock_apres = models.IntegerField("stock après")
+    variation_reserve = models.IntegerField("variation du réservé", default=0)
     document = models.CharField("document", max_length=50, blank=True)
     motif = models.CharField("motif", max_length=200, blank=True)
     utilisateur = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)

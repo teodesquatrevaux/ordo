@@ -138,3 +138,34 @@ def test_audit_bl(base, magasin):
         exp.expedier(bl, magasin)
     e = JournalAudit.objects.filter(objet_type="BonLivraison", objet_id=str(bl.pk), action="modification").latest("id")
     assert e.changements["statut"] == ["En préparation", "Expédié"] and e.parent_type == "Commande"
+
+
+def test_avertissement_priorite_avant_validation(base, magasin):
+    import datetime
+    fixer("16116", 1)
+    peu_prioritaire = commande_confirmee("16116", 3, datetime.date(2027, 3, 1))  # 1 réservé
+    prioritaire = commande_confirmee("16116", 2, datetime.date(2027, 1, 1))  # rien de réservé
+    StockArticle.objects.filter(article__ref="16116").update(physique=3)  # 2 libres, non encore réalloués
+    bl = exp.creer_bl(peu_prioritaire, magasin)
+    exp.modifier_quantites(bl, {bl.lignes.get().id: 3})  # 1 réservé + 2 pris sur le libre attendu par « prioritaire »
+    assert exp.conflits_priorite(bl)[0]["lignes"][0].commande_id == prioritaire.pk
+    with pytest.raises(exp.AvertissementPriorite, match=prioritaire.numero):
+        exp.expedier(bl, magasin)
+    assert BonLivraison.objects.get(pk=bl.pk).statut == "preparation"
+    # sans dépasser la réservation : pas d'avertissement
+    exp.modifier_quantites(bl, {bl.lignes.get().id: 1})
+    assert exp.conflits_priorite(bl) == []
+    exp.modifier_quantites(bl, {bl.lignes.get().id: 3})
+    exp.expedier(bl, magasin, forcer=True)
+    assert JournalAudit.objects.filter(objet_type="BonLivraison", objet_id=str(bl.pk), message__contains="malgré").exists()
+
+
+def test_pas_d_avertissement_si_le_libre_suffit(base, magasin):
+    import datetime
+    fixer("16116", 1)
+    peu_prioritaire = commande_confirmee("16116", 2, datetime.date(2027, 3, 1))
+    commande_confirmee("16116", 1, datetime.date(2027, 1, 1))
+    StockArticle.objects.filter(article__ref="16116").update(physique=5)  # 4 libres : 1 attendu ailleurs, 3 restent
+    bl = exp.creer_bl(peu_prioritaire, magasin)
+    exp.modifier_quantites(bl, {bl.lignes.get().id: 2})
+    assert exp.conflits_priorite(bl) == []

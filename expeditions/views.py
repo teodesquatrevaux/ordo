@@ -111,10 +111,10 @@ def fiche(request, pk):
             except ValueError:
                 raise ErreurMetier("Nombre de colis invalide.")
             bl.save()
-            if action == "expedier":
+            if action in ("expedier", "expedier_force"):
                 d = request.POST.get("date_expedition")
                 date_exp = datetime.date.fromisoformat(d) if d else None
-                services.expedier(bl, request.user, date_exp)
+                services.expedier(bl, request.user, date_exp, forcer=(action == "expedier_force"))
                 bl.refresh_from_db()
                 c = bl.commande
                 c.refresh_from_db()
@@ -122,11 +122,15 @@ def fiche(request, pk):
                 messages.success(request, msg)
             else:
                 messages.success(request, "BL enregistré.")
+        except services.AvertissementPriorite as e:
+            messages.warning(request, f"Expédition non validée. {e} Ajustez les quantités ou confirmez avec « Valider quand même ».")
         except (ErreurMetier, ValueError) as e:
             messages.error(request, str(e))
         return redirect("bl", pk=pk)
     lignes = list(bl.lignes_triees())
-    return render(request, "expeditions/fiche.html", {"bl": bl, "lignes": lignes, "peut": peut, "aujourd_hui": timezone.localdate()})
+    conflits = services.conflits_priorite(bl) if bl.statut == "preparation" else []
+    return render(request, "expeditions/fiche.html", {"bl": bl, "lignes": lignes, "peut": peut, "aujourd_hui": timezone.localdate(),
+                                                      "conflits": conflits})
 
 
 @droit("gerer_expeditions", "voir_commandes")

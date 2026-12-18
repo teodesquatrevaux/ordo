@@ -12,6 +12,33 @@ from ventes.services import ErreurMetier
 STATUTS_EXPEDIABLES = ("confirmee", "partiellement_expediee")
 
 
+class AvertissementPriorite(ErreurMetier):
+    """Le BL utiliserait du stock libre attendu par des commandes plus prioritaires."""
+
+    def __init__(self, conflits):
+        self.conflits = conflits
+        details = "; ".join(f"{c['ref']} : {c['hors_reserve']} pris sur le stock libre, attendu par "
+                            + ", ".join(f"{l.commande.numero} (manque {l.manque})" for l in c["lignes"]) for c in conflits)
+        super().__init__(f"Ce BL utilise du stock libre attendu par des commandes plus prioritaires — {details}.")
+
+
+def conflits_priorite(bl):
+    """Lignes du BL qui expédient au-delà de leur réservation en prenant du stock libre dont des commandes plus
+    prioritaires ont besoin. Liste de {ref, hors_reserve, lignes}."""
+    conflits = []
+    for lbl in bl.lignes.select_related("ligne_commande", "ligne_commande__article", "ligne_commande__article__stock"):
+        lc = lbl.ligne_commande
+        hors_reserve = lbl.quantite - min(lbl.quantite, lc.qte_reservee)
+        if hors_reserve <= 0:
+            continue
+        attentes = stock.attentes_prioritaires(lc.article, bl.commande)
+        dispo = lc.article.stock.disponible if hasattr(lc.article, "stock") else 0
+        libre_pour_nous = dispo - sum(l.manque for l in attentes)
+        if attentes and hors_reserve > max(libre_pour_nous, 0):
+            conflits.append({"ref": lc.article.ref, "hors_reserve": hors_reserve, "lignes": attentes})
+    return conflits
+
+
 def maj_statut(commande):
     """Statut logistique de la commande d'après ses BL et ses reliquats."""
     commande = Commande.objects.get(pk=commande.pk)
@@ -84,11 +111,18 @@ def modifier_quantites(bl, quantites):
 
 
 @transaction.atomic
-def expedier(bl, utilisateur=None, date_expedition=None):
-    """Valide l'expédition : sortie de stock, consommation des réservations, quantités livrées, statut commande."""
+def expedier(bl, utilisateur=None, date_expedition=None, forcer=False):
+    """Valide l'expédition : sortie de stock, consommation des réservations, quantités livrées, statut commande.
+    Si du stock libre attendu par une commande plus prioritaire serait utilisé, lève AvertissementPriorite
+    (sauf forcer=True, tracé dans le journal d'audit)."""
     bl = BonLivraison.objects.select_for_update().get(pk=bl.pk)
     if bl.statut != "preparation":
         raise ErreurMetier("Ce BL a déjà été validé ou annulé.")
+    conflits = conflits_priorite(bl)
+    if conflits and not forcer:
+        raise AvertissementPriorite(conflits)
+    if conflits:
+        enregistrer(bl, "action", message=f"Expédition validée malgré l'avertissement de priorité : {AvertissementPriorite(conflits)}")
     lignes = [l for l in bl.lignes.select_related("ligne_commande", "ligne_commande__article") if l.quantite > 0]
     if not lignes:
         raise ErreurMetier("Le BL ne contient aucune quantité à expédier.")
@@ -152,5 +186,5 @@ def solder_reliquats(commande, motif, utilisateur=None):
     commande = maj_statut(commande)
     enregistrer(commande, "action", message=f"Reliquats soldés : {motif}")
     for a in articles:
-        stock.reallouer(a)
+        stock.reallouer(a, f"reliquat soldé de {commande.numero}", utilisateur)
     return commande

@@ -2,6 +2,14 @@
 {% block titre %}{{ bl.numero }}{% endblock %}
 {% block fil %}<a href="{% url 'bls' %}" class="text-secondary small">Bons de livraison</a> / <h1 class="titre-page d-inline">{{ bl.numero }}</h1> <span class="text-secondary">· commande <a href="{% url 'commande' bl.commande_id %}">{{ bl.commande.numero }}</a> · {{ bl.commande.nom_client }}</span>{% endblock %}
 {% block contenu %}
+{% if conflits %}
+<div class="alert alert-warning">
+  <strong>Attention, priorité :</strong> ce BL prend du stock libre attendu par des commandes plus prioritaires.
+  {% for c in conflits %}<div><span class="ref">{{ c.ref }}</span> : {{ c.hors_reserve }} au-delà de la réservation ; attendu par
+  {% for l in c.lignes %}<a href="{% url 'commande' l.commande_id %}">{{ l.commande.numero }}</a> (livraison {{ l.commande.date_livraison|date:"d/m/Y"|default:"—" }}, manque {{ l.manque }}){% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endfor %}
+  <div class="small mt-1">Réduisez les quantités à la réservation, ou confirmez avec « Valider quand même » (tracé dans le journal d'audit).</div>
+</div>
+{% endif %}
 <form method="post">{% csrf_token %}
 <div class="carte mb-3">
   <div class="entete">
@@ -39,6 +47,7 @@
     <span class="small text-secondary align-self-center me-auto">Quantité proposée = reste à livrer couvert par la réservation. Ce qui n'est pas expédié reste en reliquat (réservé dès que le stock arrive).</span>
     <button class="btn btn-outline-primary" name="action" value="enregistrer">Enregistrer</button>
     <button class="btn btn-success" name="action" value="expedier">Valider l'expédition (sortie de stock)</button>
+    {% if conflits %}<button class="btn btn-outline-warning" name="action" value="expedier_force">Valider quand même</button>{% endif %}
   </div>
   {% endif %}
 </div>
