@@ -5,9 +5,9 @@
 <div class="carte mb-3">
   <div class="entete">
     <div>{% if f.statut == 'brouillon' %}<span class="badge text-bg-secondary">Brouillon</span> <span class="small text-secondary">sans numéro tant qu'il n'est pas validé</span>
-      {% elif f.statut == 'reglee' %}<span class="badge text-bg-success">{% if f.est_avoir %}Soldé{% else %}Réglée{% endif %}</span>
-      {% else %}<span class="badge {% if f.en_retard and not f.est_avoir %}text-bg-danger{% else %}text-bg-primary{% endif %}">{% if f.est_avoir %}Émis{% elif f.en_retard %}En retard de {{ f.jours_retard }} j{% else %}À régler{% endif %}</span>{% endif %}
-      {% if f.date_facture %}<span class="ms-2">du {{ f.date_facture|date:"d/m/Y" }} · échéance {{ f.date_echeance|date:"d/m/Y" }} · {{ f.condition_paiement }}</span>{% endif %}
+      {% else %}<span class="badge {% if f.statut == 'reglee' %}text-bg-success{% elif f.en_retard and not f.est_avoir %}text-bg-danger{% elif f.est_avoir %}text-bg-warning{% else %}text-bg-primary{% endif %}">{{ f.libelle_statut }}</span>{% endif %}
+      {% if f.date_facture %}<span class="ms-2">du {{ f.date_facture|date:"d/m/Y" }}{% if not f.est_avoir %} · échéance {{ f.date_echeance|date:"d/m/Y" }}{% endif %}</span>
+        {% if f.explication_echeance %}<div class="small text-secondary">{{ f.explication_echeance }}</div>{% endif %}{% endif %}
       {% if f.facture_origine %} · sur <a href="{% url 'facture' f.facture_origine_id %}">{{ f.facture_origine }}</a>{% endif %}
       {% if f.exportee_le %} · <span class="small text-secondary">exporté en comptabilité le {{ f.exportee_le|date:"d/m/Y" }}</span>{% endif %}</div>
     <div class="d-flex gap-2">
@@ -26,6 +26,8 @@
     <tr><td class="text-secondary text-end pe-4">Total HT</td><td class="num fw-semibold">{{ f.total_ht|euros }}</td></tr>
     {% for d in f.details_tva %}<tr><td class="text-secondary small text-end pe-4">TVA {{ d.taux|pct }} sur {{ d.base|euros }}</td><td class="num small">{{ d.tva|euros }}</td></tr>{% endfor %}
     <tr><td class="text-secondary text-end pe-4">Total TTC</td><td class="num fw-semibold">{{ f.total_ttc|euros }}</td></tr>
+    {% if not f.est_avoir and f.avoirs_imputes_ttc %}<tr><td class="text-secondary text-end pe-4">Avoirs imputés</td><td class="num">−{{ f.avoirs_imputes_ttc|euros }}</td></tr>{% endif %}
+    {% if f.statut == 'emise' %}<tr><td class="text-end pe-4 fw-semibold">{% if f.est_avoir %}Crédit à rembourser{% else %}Reste à payer{% endif %}</td><td class="num fw-semibold">{{ f.reste_a_payer|euros }}</td></tr>{% endif %}
   </table></div>
   {% if f.modifiable and peut %}
   <form method="post" class="row g-2 align-items-end px-3 py-2 border-top bg-light">{% csrf_token %}<input type="hidden" name="action" value="ligne_libre">
@@ -63,17 +65,19 @@
       {% elif peut %}
         <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="reglement">
           <div class="col-md-4"><label class="form-label">Date</label><input class="form-control form-control-sm" type="date" name="date" value="{{ aujourd_hui|date:'Y-m-d' }}" max="{{ aujourd_hui|date:'Y-m-d' }}"></div>
-          <div class="col-md-4"><label class="form-label">Montant</label><input class="form-control form-control-sm" name="montant" value="{{ f.total_ttc|montant }}" inputmode="decimal"></div>
+          <div class="col-md-4"><label class="form-label">Montant</label><input class="form-control form-control-sm" name="montant" value="{{ f.reste_a_payer|montant }}" inputmode="decimal"></div>
           <div class="col-md-4"><label class="form-label">Mode</label><select class="form-select form-select-sm" name="mode">{% for v, l in modes %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
           <div class="col-md-8"><label class="form-label">Référence</label><input class="form-control form-control-sm" name="reference" placeholder="n° de chèque, libellé du virement…"></div>
           <div class="col-md-4"><button class="btn btn-sm btn-success w-100">Enregistrer</button></div>
         </form>
-        <div class="form-text">Un règlement solde le document pour son montant TTC exact ({{ f.total_ttc|euros }}).</div>
+        <div class="form-text">Un règlement solde le {% if f.est_avoir %}crédit{% else %}reste dû{% endif %} en totalité : {{ f.reste_a_payer|euros }}{% if f.avoirs_imputes_ttc %} (TTC {{ f.total_ttc|euros }} − avoirs imputés {{ f.avoirs_imputes_ttc|euros }}){% endif %}.</div>
+      {% elif f.statut == 'reglee' and f.est_avoir and f.impute %}<span>Imputé sur la facture <a href="{% url 'facture' f.facture_origine_id %}">{{ f.facture_origine }}</a> (non réglée à l'émission de l'avoir).</span>
+      {% elif f.statut == 'reglee' %}<span>Soldée par avoir(s) imputé(s), sans règlement.</span>
       {% else %}<span class="text-secondary">Non réglé.</span>{% endif %}
     </div></div>
     {% endif %}
     {% if avoirs %}<div class="carte"><div class="entete"><strong>Avoirs sur cette facture</strong></div><ul class="list-group list-group-flush">
-      {% for a in avoirs %}<li class="list-group-item"><a href="{% url 'facture' a.pk %}">{{ a }}</a> · {{ a.get_statut_display }} · {{ a.total_ttc|euros }} TTC · {{ a.motif }}</li>{% endfor %}</ul></div>{% endif %}
+      {% for a in avoirs %}<li class="list-group-item"><a href="{% url 'facture' a.pk %}">{{ a }}</a> · {{ a.libelle_statut }} · {{ a.total_ttc|euros }} TTC · {{ a.motif }}</li>{% endfor %}</ul></div>{% endif %}
   </div>
   <div class="col-lg-6"><div class="carte"><div class="entete"><strong>Historique</strong></div>{% include "_historique.html" %}</div></div>
 </div>

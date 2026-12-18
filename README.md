@@ -200,7 +200,8 @@ Dépôt unique. **Disponible = physique − réservé.**
 - **Calcul** : montant HT par ligne arrondi au centime, TVA calculée par taux sur la base HT de ce taux, arrondie au
   centime (récapitulatif par taux sur la facture). Prix repris de la commande (remises client comprises).
 - **Échéance** : « 30 jours date de facture » = date + 30 j ; « 45 jours fin de mois » = date + 45 j puis fin de ce mois ;
-  comptant = date de facture.
+  comptant = date de facture. La règle est affichée sous l'échéance (écran et PDF), par exemple
+  « 45 jours fin de mois : 18/12 + 45 j = 01/02, fin de mois = 28/02 ».
 - **Mentions légales** sur le PDF : identité complète de l'émetteur (forme, capital, adresse, SIRET, RCS, TVA
   intracommunautaire), numéro et date, client (adresse, SIREN, TVA), adresse de livraison, nature de l'opération
   (livraison de biens), références de commande et de BL avec dates, détail des lignes (PU HT, quantité, taux), récapitulatif
@@ -209,12 +210,17 @@ Dépôt unique. **Disponible = physique − réservé.**
 - **Avoirs** sur une facture validée : quantités par ligne (plafonnées à ce qui reste à créditer) et/ou geste commercial,
   motif obligatoire, option « marchandise retournée » qui remet les quantités en stock à la validation (mouvement
   « retour client », réalloué aux commandes en attente). Le total des avoirs ne peut pas dépasser la facture.
-- **Règlements** : un règlement = une facture, pour son montant TTC exact (virement, chèque, LCR, CB, espèces ; un
-  avoir se solde par un remboursement ou une compensation). Annulation possible avec motif (chèque impayé…), tant que
-  le règlement n'a pas été exporté.
+- **Avoir et reste dû** : un avoir validé sur une facture **pas encore réglée** y est **imputé** : il diminue son reste
+  à payer, et une facture entièrement couverte passe « soldée par avoir » sans règlement. Un avoir émis **après** le
+  règlement reste un **crédit client** (« avoir à rembourser »), visible dans le solde client et la balance âgée, puis
+  soldé par un remboursement. L'avoir mentionne le numéro et la date de la facture rectifiée (PDF et libellé de
+  l'export comptable).
+- **Règlements** : un règlement = une facture, pour son **reste dû** exact (TTC − avoirs imputés). Annulation possible
+  avec motif (chèque impayé…), tant que le règlement n'a pas été exporté ; les avoirs émis entre-temps sont alors imputés.
 - **Statuts de commande** : une fois expédiée → partiellement facturée → facturée → **soldée** quand ses factures sont
   réglées.
-- **Impayés** : documents non réglés, balance âgée (non échu, 1-30 j, 31-60 j, plus de 60 j), solde par client.
+- **Impayés** : reste dû par document, balance âgée (non échu, 1-30 j, 31-60 j, plus de 60 j, avoirs à rembourser),
+  solde par client (dû, échu, crédit) ; le solde figure aussi sur la fiche client.
 - **Export comptable CSV** (`;`, virgule décimale, UTF-8 BOM) : `date;journal;compte;compte_auxiliaire;piece;libelle;debit;credit;echeance`.
   Journal des ventes : 411 (auxiliaire = code client) au débit TTC, 707 au crédit HT, TVA collectée par taux ; sens
   inverse pour les avoirs. Journal de banque : 512 au débit, 411 au crédit. Comptes et codes journaux dans
@@ -233,7 +239,7 @@ jamais les prix, la TVA, le fournisseur ni le statut.
 docker compose run --rm -e SKIP_INIT=1 web pytest
 ```
 
-101 tests :
+107 tests :
 - import Ordo, un test par fichier d'exemple, plus : formats rejetés (dont lignes au mauvais nombre de colonnes),
   point décimal, dates françaises, alias et noms alternatifs appris, doublon forcé et audité, 300 lignes en moins de 2 s ;
 - tarifs et remises, totaux et TVA, numérotation continue ;
@@ -242,7 +248,7 @@ docker compose run --rm -e SKIP_INIT=1 web pytest
 - expéditions : livraison complète, partielle puis reliquat, quantités ajustées, expédition au-delà du réservé,
   annulation de BL, solde des reliquats, audit du BL ;
 - facturation : totaux multi-taux et arrondis, numérotation continue et chronologique, documents figés, échéances,
-  regroupement de BL, statuts facturée et soldée, avoirs (plafonds, retour en stock), règlements, retards, export
+  regroupement de BL, statuts facturée et soldée, avoirs (plafonds, retour en stock, imputation, avoir total, crédit client après règlement), règlements du reste dû, retards, export
   comptable équilibré (ventes et banque), mentions légales du PDF ;
 - réallocation tracée, avertissement de priorité sur le BL, retards au tableau de bord ADV ;
 - journal d'audit, import du catalogue ;
@@ -296,7 +302,8 @@ Choix du lot 2 (rappel) :
 - **solder les reliquats** possible seulement après une première livraison (sinon : annuler la commande) ;
 - **commande en retard** = date de livraison souhaitée dépassée avec un reste à livrer.
 
-Choix pris pendant le lot 3, à valider :
+Choix du lot 3, validés le 18/12/2026, avec les ajustements ci-dessus (imputation des avoirs, règlement du reste
+dû, crédit client, mention de la facture rectifiée, règle d'échéance affichée). Rappel :
 - **numéro attribué à la validation** (brouillon sans numéro, supprimable sans trou) ; date de facture = date de
   validation par défaut, modifiable vers le passé seulement dans l'ordre chronologique ;
 - **séries distinctes** FA et AV, remises à 1 chaque année ;

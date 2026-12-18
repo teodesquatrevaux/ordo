@@ -168,31 +168,45 @@ def pdf(request, pk):
     return resp
 
 
-@droit("voir_factures")
-def impayes(request):
-    aujourd_hui = timezone.localdate()
-    qs = Facture.objects.filter(statut="emise").select_related("client").order_by("date_echeance", "numero")
-    if request.GET.get("retard"):
-        qs = qs.filter(date_echeance__lt=aujourd_hui)
-    factures = list(qs)
+def soldes_clients(factures=None):
+    """Solde par client à partir des documents émis non soldés : dû (reste des factures), échu, crédit (avoirs à rembourser)."""
+    if factures is None:
+        factures = Facture.objects.filter(statut="emise").select_related("client")
     par_client = {}
     for f in factures:
-        d = par_client.setdefault(f.client, {"client": f.client, "du": Decimal("0"), "echu": Decimal("0"), "nb": 0, "max_retard": 0})
-        d["du"] += f.signe * f.total_ttc
+        d = par_client.setdefault(f.client, {"client": f.client, "du": Decimal("0"), "echu": Decimal("0"), "credit": Decimal("0"),
+                                             "solde": Decimal("0"), "nb": 0, "max_retard": 0})
         d["nb"] += 1
-        if f.en_retard and not f.est_avoir:
-            d["echu"] += f.total_ttc
-            d["max_retard"] = max(d["max_retard"], f.jours_retard)
+        if f.est_avoir:
+            d["credit"] += f.reste_a_payer
+        else:
+            d["du"] += f.reste_a_payer
+            if f.en_retard:
+                d["echu"] += f.reste_a_payer
+                d["max_retard"] = max(d["max_retard"], f.jours_retard)
+        d["solde"] = d["du"] - d["credit"]
+    return par_client
+
+
+@droit("voir_factures")
+def impayes(request):
+    qs = Facture.objects.filter(statut="emise").select_related("client", "facture_origine").order_by("date_echeance", "numero")
+    if request.GET.get("retard"):
+        qs = qs.filter(type="facture", date_echeance__lt=timezone.localdate())
+    factures = list(qs)
+    par_client = soldes_clients(factures)
     tranches = {"non échu": Decimal("0"), "1 à 30 j": Decimal("0"), "31 à 60 j": Decimal("0"), "plus de 60 j": Decimal("0")}
+    credits = Decimal("0")
     for f in factures:
         if f.est_avoir:
+            credits += f.reste_a_payer
             continue
         j = f.jours_retard
         cle = "non échu" if j == 0 else "1 à 30 j" if j <= 30 else "31 à 60 j" if j <= 60 else "plus de 60 j"
-        tranches[cle] += f.total_ttc
+        tranches[cle] += f.reste_a_payer
     return render(request, "facturation/impayes.html", {
-        "factures": factures, "clients": sorted(par_client.values(), key=lambda d: -d["echu"]), "tranches": tranches,
-        "total": sum((f.signe * f.total_ttc for f in factures), Decimal("0"))})
+        "factures": factures, "clients": sorted(par_client.values(), key=lambda d: (-d["echu"], -d["solde"])), "tranches": tranches,
+        "credits": credits, "total": sum((f.solde_signe for f in factures), Decimal("0"))})
 
 
 @droit("voir_factures")

@@ -72,7 +72,7 @@ def tableau_de_bord(request):
         validees = Facture.objects.exclude(statut="brouillon").filter(date_facture__gte=debut_mois, date_facture__lte=aujourd_hui)
         ca = (validees.filter(type="facture").aggregate(t=Sum("total_ht"))["t"] or 0) - (validees.filter(type="avoir").aggregate(t=Sum("total_ht"))["t"] or 0)
         retard = Facture.objects.filter(type="facture", statut="emise", date_echeance__lt=aujourd_hui).select_related("client").order_by("date_echeance")
-        ctx.update(facturation=True, ca_mois=ca, factures_en_retard=retard, montant_retard=retard.aggregate(t=Sum("total_ttc"))["t"] or 0,
+        ctx.update(facturation=True, ca_mois=ca, factures_en_retard=retard, montant_retard=sum(f.reste_a_payer for f in retard),
                    nb_bl_a_facturer=sum(len(v) for v in bl_a_facturer().values()))
     if u.has_perm("core.voir_stock") or u.has_perm("core.voir_articles"):
         alertes = (Article.objects.filter(actif=True).select_related("stock")

@@ -296,3 +296,102 @@ def test_mentions_legales_facture(base):
                     "45 jours fin de mois", "BCE majoré de 10 points", "40 €", "escompte pour paiement anticipé", "SIREN", f.client_siren,
                     "livraison de biens", "Taux TVA", "Net à payer TTC", s.iban, cmd.numero]:
         assert attendu in html, attendu
+
+
+# --- avoirs et règlements : imputation, crédit client -------------------------------------------------------------
+
+def _exports_equilibres_et_compte_client(client_code):
+    """Exporte ventes + banque, vérifie l'équilibre de chaque journal et renvoie le solde du compte client (débit − crédit)."""
+    s = Societe.get()
+    solde = Decimal("0")
+    for journal in ("ventes", "reglements"):
+        try:
+            _, contenu = fact.exporter(journal, AUJ - datetime.timedelta(days=60), AUJ, deja_exportes=True)
+        except ErreurMetier:
+            continue  # aucun règlement
+        lignes = lire_csv(contenu)
+        assert sum(montant(l["debit"]) for l in lignes) == sum(montant(l["credit"]) for l in lignes), journal
+        for l in lignes:
+            if l["compte"] == s.compte_clients and l["compte_auxiliaire"] == client_code:
+                solde += montant(l["debit"]) - montant(l["credit"])
+    return solde
+
+
+def test_facture_avoir_partiel_puis_reglement_du_reste(base):
+    f, cmd = facture_validee([("18003", 5)])  # 109,00 HT · 130,80 TTC
+    a = fact.valider(fact.creer_avoir(f, {f.lignes.get().id: 2}, "Retour de 2 pièces"))  # 43,60 HT · 52,32 TTC
+    f.refresh_from_db()
+    assert a.impute and a.statut == "reglee" and a.libelle_statut == "Imputé sur la facture"
+    assert f.statut == "emise" and f.avoirs_imputes_ttc == Decimal("52.32") and f.reste_a_payer == Decimal("78.48")
+    with pytest.raises(ErreurMetier, match="78.48"):
+        fact.enregistrer_reglement(f, AUJ, f.total_ttc, "virement")
+    fact.enregistrer_reglement(f, AUJ, Decimal("78.48"), "virement", "VIR")
+    f.refresh_from_db()
+    cmd.refresh_from_db()
+    assert f.statut == "reglee" and f.reste_a_payer == 0 and cmd.statut == "soldee"
+    assert _exports_equilibres_et_compte_client(f.client_code) == 0
+    # l'export mentionne la facture rectifiée par l'avoir
+    _, contenu = fact.exporter("ventes", AUJ, AUJ, deja_exportes=True)
+    libelles = {l["libelle"] for l in lire_csv(contenu) if l["piece"] == a.numero}
+    assert all(f"sur {f.numero} du {f.date_facture:%d/%m/%Y}" in lib for lib in libelles)
+
+
+def test_avoir_total_sur_facture_non_reglee(base):
+    f, cmd = facture_validee([("18003", 2), ("C17705", 3)])
+    a = fact.valider(fact.creer_avoir(f, {l.id: l.quantite for l in f.lignes.all()}, "Commande annulée par le client"))
+    f.refresh_from_db()
+    cmd.refresh_from_db()
+    assert a.total_ttc == f.total_ttc and a.impute
+    assert f.statut == "reglee" and f.libelle_statut == "Soldée par avoir" and not hasattr(f, "reglement")
+    assert cmd.statut == "soldee"
+    with pytest.raises(ErreurMetier):
+        fact.enregistrer_reglement(f, AUJ, Decimal("0"), "virement")
+    from facturation.views import soldes_clients
+    assert soldes_clients().get(f.client) is None  # plus rien dû, aucun crédit
+    assert _exports_equilibres_et_compte_client(f.client_code) == 0
+
+
+def test_avoir_apres_reglement_credit_client(base):
+    f, _ = facture_validee([("18003", 5)])
+    fact.enregistrer_reglement(f, AUJ, f.total_ttc, "cheque", "CHQ 1")
+    a = fact.valider(fact.creer_avoir(f, {f.lignes.get().id: 1}, "Pièce défectueuse"))  # 26,16 TTC
+    f.refresh_from_db()
+    assert f.statut == "reglee" and not a.impute
+    assert a.statut == "emise" and a.libelle_statut == "Avoir à rembourser" and a.reste_a_payer == Decimal("26.16")
+    from facturation.views import soldes_clients
+    solde = soldes_clients()[f.client]
+    assert (solde["du"], solde["credit"], solde["solde"]) == (Decimal("0"), Decimal("26.16"), Decimal("-26.16"))
+    # crédit visible dans le compte client tant qu'il n'est pas remboursé
+    assert _exports_equilibres_et_compte_client(f.client_code) == Decimal("-26.16")
+    fact.enregistrer_reglement(a, AUJ, Decimal("26.16"), "virement", "Remboursement")
+    a.refresh_from_db()
+    assert a.statut == "reglee" and a.libelle_statut == "Remboursé"
+    assert _exports_equilibres_et_compte_client(f.client_code) == 0
+
+
+def test_annuler_reglement_reimpute_les_avoirs(base):
+    f, _ = facture_validee([("18003", 5)])
+    fact.enregistrer_reglement(f, AUJ, f.total_ttc, "cheque", "CHQ 2")
+    a = fact.valider(fact.creer_avoir(f, {f.lignes.get().id: 1}, "Pièce défectueuse"))
+    f.refresh_from_db()
+    fact.annuler_reglement(f.reglement, "Chèque impayé")
+    f.refresh_from_db()
+    a.refresh_from_db()
+    assert a.impute and a.statut == "reglee" and f.reste_a_payer == f.total_ttc - a.total_ttc
+
+
+def test_explication_echeance(base):
+    from facturation.models import explication_echeance
+    assert explication_echeance(datetime.date(2026, 12, 18), 45, True, "45 jours fin de mois") == \
+        "45 jours fin de mois : 18/12 + 45 j = 01/02, fin de mois = 28/02"
+    assert explication_echeance(datetime.date(2026, 12, 18), 30, False, "30 jours date de facture") == \
+        "30 jours date de facture : 18/12 + 30 j = 17/01"
+    f, _ = facture_validee([("18003", 1)], client="Mécanique Rousseau SAS")
+    assert f.explication_echeance.startswith("45 jours fin de mois : ")
+
+
+def test_pdf_avoir_mentionne_la_facture_rectifiee(base):
+    f, _ = facture_validee([("18003", 2)])
+    a = fact.valider(fact.creer_avoir(f, {f.lignes.get().id: 1}, "Retour"))
+    html = render_to_string("pdf/facture.html", {"f": a, "lignes": a.lignes_triees(), "societe": Societe.get(), "brouillon": False})
+    assert f"Rectifie la facture <strong>N° {f.numero}</strong>" in html and f.date_facture.strftime("%d/%m/%Y") in html

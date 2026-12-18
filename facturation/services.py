@@ -180,6 +180,8 @@ def valider(facture, utilisateur=None, date=None):
     else:
         facture.date_echeance = date_echeance(date, cond.jours, cond.fin_de_mois) if cond else date
         facture.condition_paiement = cond.libelle if cond else "Comptant"
+        facture.condition_jours = cond.jours if cond else 0
+        facture.condition_fin_de_mois = cond.fin_de_mois if cond else False
     lignes = list(facture.lignes.select_related("ligne_bl__bl", "ligne_commande__commande"))
     if not facture.est_avoir:
         bls = sorted({l.ligne_bl.bl for l in lignes if l.ligne_bl}, key=lambda b: b.id)
@@ -207,9 +209,31 @@ def valider(facture, utilisateur=None, date=None):
         for l in lignes:
             if l.article_id and l.quantite > 0:
                 entree(l.article, l.quantite, utilisateur, f"Retour client, avoir {facture.numero}", type_="retour", document=facture.numero)
+    if facture.est_avoir:
+        imputer_avoir(facture, utilisateur)
     for cid in commandes:
         maj_statut_commande(Commande.objects.get(pk=cid))
     return facture
+
+
+def imputer_avoir(avoir, utilisateur=None):
+    """Avoir validé sur une facture pas encore réglée : imputé sur elle (il diminue son reste à payer) et soldé.
+    Si la facture est couverte en totalité, elle passe « réglée » sans règlement.
+    Sur une facture déjà réglée, l'avoir reste un crédit client (« avoir à rembourser »)."""
+    origine = Facture.objects.select_for_update().get(pk=avoir.facture_origine_id)
+    if origine.statut != "emise":
+        enregistrer(avoir, "action", message=f"Facture {origine.numero} déjà réglée : avoir à rembourser au client")
+        return False
+    avoir.impute = True
+    avoir.statut = "reglee"
+    avoir.save(update_fields=["impute", "statut"])
+    enregistrer(origine, "action", message=f"Avoir {avoir.numero} imputé : {avoir.total_ttc} € déduits, reste à payer {origine.reste_a_payer} €")
+    if origine.reste_a_payer <= 0:
+        origine.statut = "reglee"
+        origine.save(update_fields=["statut"])
+        for c in commandes_de(origine):
+            maj_statut_commande(c)
+    return True
 
 
 # --- avoirs -----------------------------------------------------------------------------------------------------
@@ -252,8 +276,10 @@ def enregistrer_reglement(facture, date, montant, mode, reference="", utilisateu
     facture = Facture.objects.select_for_update().get(pk=facture.pk)
     if facture.statut != "emise":
         raise ErreurMetier("Seule une facture émise et non réglée peut recevoir un règlement.")
-    if montant != facture.total_ttc:
-        raise ErreurMetier(f"Un règlement solde une facture en totalité : montant attendu {facture.total_ttc} € "
+    attendu = facture.reste_a_payer
+    if montant != attendu:
+        detail = f" (TTC {facture.total_ttc} € − avoirs imputés {facture.avoirs_imputes_ttc} €)" if facture.avoirs_imputes_ttc else ""
+        raise ErreurMetier(f"Un règlement solde le reste dû en totalité : montant attendu {attendu} €{detail} "
                            "(règlements partiels non gérés).")
     if date < facture.date_facture:
         raise ErreurMetier("Le règlement ne peut pas précéder la facture.")
@@ -278,6 +304,10 @@ def annuler_reglement(reglement, motif, utilisateur=None):
     reglement.delete()
     facture.statut = "emise"
     facture.save(update_fields=["statut"])
+    # les avoirs émis après le règlement (crédits non remboursés) redeviennent imputables sur la facture
+    if not facture.est_avoir:
+        for a in facture.avoirs.filter(statut="emise", impute=False):
+            imputer_avoir(a, utilisateur)
     for c in commandes_de(facture):
         maj_statut_commande(c)
 
@@ -327,7 +357,11 @@ def _compte_tva(societe, taux):
 def ecritures_ventes(factures, societe):
     for f in factures:
         sens = f.signe  # facture : client au débit ; avoir : au crédit
-        libelle = f"{'Avoir' if f.est_avoir else 'Facture'} {f.numero} {f.client_raison_sociale}"[:60]
+        if f.est_avoir and f.facture_origine_id:
+            o = f.facture_origine
+            libelle = f"Avoir {f.numero} sur {o.numero} du {o.date_facture:%d/%m/%Y} {f.client_raison_sociale}"[:80]
+        else:
+            libelle = f"Facture {f.numero} {f.client_raison_sociale}"[:80]
         base = {"date": f.date_facture.strftime("%d/%m/%Y"), "journal": societe.journal_ventes, "piece": f.numero,
                 "libelle": libelle, "echeance": f.date_echeance.strftime("%d/%m/%Y") if f.date_echeance else ""}
         yield {**base, "compte": societe.compte_clients, "compte_auxiliaire": f.client_code,
@@ -346,7 +380,8 @@ def ecritures_reglements(reglements, societe):
         f = r.facture
         sens = f.signe  # encaissement d'une facture : banque au débit ; remboursement d'un avoir : au crédit
         base = {"date": r.date.strftime("%d/%m/%Y"), "journal": societe.journal_banque, "piece": f.numero,
-                "libelle": f"Règlement {f.numero} {f.client_raison_sociale} {r.get_mode_display()}"[:60], "echeance": ""}
+                "libelle": (f"{'Remboursement avoir' if f.est_avoir else 'Règlement'} {f.numero} {f.client_raison_sociale} "
+                            f"{r.get_mode_display()}")[:80], "echeance": ""}
         compte_tresorerie = societe.compte_clients if r.mode == "compensation" else societe.compte_banque
         aux_tresorerie = f.client_code if r.mode == "compensation" else ""
         yield {**base, "compte": compte_tresorerie, "compte_auxiliaire": aux_tresorerie,
@@ -360,7 +395,8 @@ def exporter(journal, du, au, utilisateur=None, deja_exportes=False):
     """Fichier CSV (séparateur ;, virgule décimale, UTF-8 BOM) ; marque les pièces exportées."""
     societe = Societe.get()
     if journal == "ventes":
-        pieces = Facture.objects.exclude(statut="brouillon").filter(date_facture__range=(du, au)).order_by("date_facture", "numero")
+        pieces = (Facture.objects.exclude(statut="brouillon").filter(date_facture__range=(du, au)).select_related("facture_origine")
+                  .order_by("date_facture", "numero"))
         if not deja_exportes:
             pieces = pieces.filter(exportee_le__isnull=True)
         pieces = list(pieces)

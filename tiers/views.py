@@ -71,7 +71,12 @@ def fiche(request, pk, onglet="infos"):
         form.save()
         messages.success(request, "Client enregistré.")
         return redirect("client", pk=c.pk)
+    solde = None
+    if request.user.has_perm("core.voir_factures"):
+        from facturation.views import soldes_clients
+        solde = soldes_clients(c.factures.filter(statut="emise")).get(c)
     ctx = {
+        "solde": solde,
         "client": c, "form": form, "onglet": request.GET.get("onglet", onglet),
         "adresses": c.adresses.all(), "contacts": c.contacts.all(),
         "remises": c.remises.select_related("famille").order_by("famille__libelle"),

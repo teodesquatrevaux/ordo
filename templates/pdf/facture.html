@@ -15,7 +15,9 @@
     <h1>{% if f.est_avoir %}Avoir{% else %}Facture{% endif %}</h1>
     <div><strong>N° {{ f.numero|default:"(brouillon, non numéroté)" }}</strong></div>
     <div>Date : {{ f.date_facture|date:"d/m/Y"|default:"—" }}</div>
-    {% if not f.est_avoir %}<div>Échéance : <strong>{{ f.date_echeance|date:"d/m/Y"|default:"—" }}</strong></div>{% endif %}
+    {% if f.est_avoir and f.facture_origine %}<div style="margin-top:1mm">Rectifie la facture <strong>N° {{ f.facture_origine.numero }}</strong><br>du {{ f.facture_origine.date_facture|date:"d/m/Y" }}</div>{% endif %}
+    {% if not f.est_avoir %}<div>Échéance : <strong>{{ f.date_echeance|date:"d/m/Y"|default:"—" }}</strong></div>
+    {% if f.explication_echeance %}<div style="font-size:7.5pt;color:#555">{{ f.explication_echeance }}</div>{% endif %}{% endif %}
   </div>
 </div>
 <div class="bloc-adresses">
@@ -53,7 +55,8 @@
   <p><strong>Paiement au plus tard le {{ f.date_echeance|date:"d/m/Y"|default:"—" }}</strong> ({{ f.condition_paiement|default:f.client.condition_paiement }}){% if societe.iban %} par virement : IBAN {{ societe.iban }}{% if societe.bic %} · BIC {{ societe.bic }}{% endif %}{% if societe.banque %} · {{ societe.banque }}{% endif %}{% endif %}. Merci de rappeler le n° de facture.</p>
   <p>{{ societe.mentions_penalites }}</p>
   {% else %}
-  <p>Cet avoir sera remboursé ou imputé sur une prochaine facture. Il annule et remplace, à due concurrence, la facture d'origine.</p>
+  <p>Avoir rectificatif de la facture n° {{ f.facture_origine.numero }} du {{ f.facture_origine.date_facture|date:"d/m/Y" }}, qu'il annule à due concurrence.
+  {% if f.impute %}Son montant est déduit du reste à payer de cette facture.{% elif f.statut != 'brouillon' %}La facture ayant été réglée, ce montant vous sera remboursé ou imputé sur une prochaine facture.{% endif %}</p>
   {% endif %}
   {% if societe.pied_de_page %}<p>{{ societe.pied_de_page }}</p>{% endif %}
 </div>

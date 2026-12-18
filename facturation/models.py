@@ -9,6 +9,19 @@ from django.utils import timezone
 ZERO = Decimal("0")
 
 
+def explication_echeance(date_facture, jours, fin_de_mois, libelle=""):
+    """Règle de calcul lisible : « 45 jours fin de mois : 18/12 + 45 j = 01/02, fin de mois = 28/02 »."""
+    if date_facture is None:
+        return ""
+    if jours == 0 and not fin_de_mois:
+        return f"{libelle or 'Comptant'} : échéance à la date de facture ({date_facture:%d/%m})"
+    d = date_facture + datetime.timedelta(days=jours)
+    texte = f"{libelle} : {date_facture:%d/%m} + {jours} j = {d:%d/%m}"
+    if fin_de_mois:
+        texte += f", fin de mois = {date_echeance(date_facture, jours, True):%d/%m}"
+    return texte
+
+
 def date_echeance(date_facture, jours, fin_de_mois):
     """« 30 jours date de facture » = date + 30 j ; « 45 jours fin de mois » = date + 45 j, reporté à la fin de ce mois."""
     d = date_facture + datetime.timedelta(days=jours)
@@ -29,6 +42,10 @@ class Facture(models.Model):
     date_facture = models.DateField("date", null=True, blank=True, db_index=True)
     date_echeance = models.DateField("échéance", null=True, blank=True, db_index=True)
     condition_paiement = models.CharField("conditions de paiement", max_length=100, blank=True)
+    condition_jours = models.PositiveIntegerField("jours", default=0)
+    condition_fin_de_mois = models.BooleanField("fin de mois", default=False)
+    impute = models.BooleanField("avoir imputé sur la facture d'origine", default=False,
+                                 help_text="Avoir émis avant le règlement de la facture : il diminue son reste à payer")
     # Informations figées à la validation
     client_code = models.CharField(max_length=20, blank=True)
     client_raison_sociale = models.CharField(max_length=200, blank=True)
@@ -90,6 +107,42 @@ class Facture(models.Model):
     @property
     def total_avoirs_ttc(self):
         return sum((a.total_ttc for a in self.avoirs.exclude(statut="brouillon")), ZERO)
+
+    @property
+    def avoirs_imputes_ttc(self):
+        return sum((a.total_ttc for a in self.avoirs.filter(impute=True).exclude(statut="brouillon")), ZERO)
+
+    @property
+    def reste_a_payer(self):
+        """Facture : TTC − avoirs imputés − règlement. Avoir non imputé et non remboursé : crédit client (montant positif)."""
+        if self.statut != "emise":
+            return ZERO
+        if self.est_avoir:
+            return self.total_ttc
+        return self.total_ttc - self.avoirs_imputes_ttc
+
+    @property
+    def solde_signe(self):
+        """Contribution au solde client : positive si le client doit, négative si c'est un crédit (avoir à rembourser)."""
+        return self.signe * self.reste_a_payer
+
+    @property
+    def explication_echeance(self):
+        if self.est_avoir or not self.date_facture:
+            return ""
+        return explication_echeance(self.date_facture, self.condition_jours, self.condition_fin_de_mois, self.condition_paiement)
+
+    @property
+    def libelle_statut(self):
+        if self.statut == "brouillon":
+            return "Brouillon"
+        if self.est_avoir:
+            if self.statut == "reglee":
+                return "Imputé sur la facture" if self.impute else "Remboursé"
+            return "Avoir à rembourser"
+        if self.statut == "reglee":
+            return "Réglée" if self.reglement_ou_none else "Soldée par avoir"
+        return f"En retard de {self.jours_retard} j" if self.en_retard else "À régler"
 
     def lignes_triees(self):
         return self.lignes.order_by("ordre", "id")

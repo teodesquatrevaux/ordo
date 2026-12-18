@@ -2,7 +2,10 @@
 {% block titre %}{{ client }}{% endblock %}
 {% block fil %}<a href="{% url 'clients' %}" class="text-secondary small">Clients</a> / <h1 class="titre-page d-inline">{{ client }}</h1> <span class="ref text-secondary">{{ client.code }}</span>{% endblock %}
 {% block contenu %}
-<div class="d-flex justify-content-end gap-2 mb-2">
+<div class="d-flex justify-content-end align-items-center gap-3 mb-2">
+  {% if perms.core.voir_factures %}<span class="small">Solde client :
+    {% if solde %}<strong class="{% if solde.echu %}text-danger{% endif %}">{{ solde.solde|euros }}</strong> (dû {{ solde.du|euros }}{% if solde.echu %}, dont échu {{ solde.echu|euros }}{% endif %}{% if solde.credit %}, avoirs à rembourser −{{ solde.credit|euros }}{% endif %})
+    {% else %}<strong>0,00 €</strong>{% endif %} · <a href="{% url 'factures' %}?client={{ client.pk }}">factures</a></span>{% endif %}
   {% if perms.core.gerer_commandes %}<a class="btn btn-sm btn-primary" href="{% url 'commande_creer' %}?client={{ client.pk }}">Nouvelle commande</a>{% endif %}
 </div>
 <ul class="nav nav-tabs mb-0">
