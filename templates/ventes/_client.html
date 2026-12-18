@@ -1,0 +1,27 @@
+{# Bloc client d'une commande. Si le client est inconnu : choisir (avec suggestions) ou créer. #}
+{% if commande.client %}
+  <div><a href="{% url 'client' commande.client_id %}" class="fw-semibold">{{ commande.client }}</a> <span class="ref small text-secondary">{{ commande.client.code }}</span>
+  {% if commande.client_nom_recu and commande.client_nom_recu != commande.client.raison_sociale %}<div class="small text-secondary">reçu comme « {{ commande.client_nom_recu }} »</div>{% endif %}</div>
+{% else %}
+  <div class="client-inconnu">
+    <div class="mb-2"><span class="motif motif-bloquant">Client inconnu</span> Nom reçu : <strong>« {{ commande.client_nom_recu|default:"(vide)" }} »</strong></div>
+    {% if peut_modifier %}
+    <form method="post" action="{% url 'commande_client' commande.pk %}" class="row g-2 align-items-end">{% csrf_token %}
+      <input type="hidden" name="suivant" value="{{ page_courante }}#commande-{{ commande.pk }}">
+      <div class="col-md-6">
+        {% if suggestions_clients %}<div class="small mb-1">Clients proches :</div>
+        {% for s in suggestions_clients %}<div class="form-check"><input class="form-check-input" type="radio" name="client" value="{{ s.pk }}" id="sc-{{ commande.pk }}-{{ s.pk }}" {% if forloop.first %}checked{% endif %}><label class="form-check-label" for="sc-{{ commande.pk }}-{{ s.pk }}">{{ s }} <span class="ref small text-secondary">{{ s.code }}</span></label></div>{% endfor %}
+        <div class="small mt-2 mb-1">ou un autre client :</div>{% endif %}
+        <select class="form-select form-select-sm" name="client" {% if suggestions_clients %}onchange="this.form.querySelectorAll('input[type=radio]').forEach(r=>r.checked=false)"{% endif %}>
+          <option value="">— Choisir dans la liste —</option>{% for c in clients %}<option value="{{ c.pk }}">{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="retenir_nom" value="1" id="rn-{{ commande.pk }}" checked><label class="form-check-label small" for="rn-{{ commande.pk }}">Retenir « {{ commande.client_nom_recu }} » comme nom alternatif de ce client</label></div>
+        <button class="btn btn-sm btn-primary">Rattacher</button>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'client_creer' %}?nom={{ commande.client_nom_recu|urlencode }}&commande={{ commande.pk }}&suivant={{ page_courante|urlencode }}">Créer ce client</a>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+{% endif %}

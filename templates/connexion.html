@@ -1,0 +1,16 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Connexion · Ordo ERP</title>
+<link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}"><link rel="stylesheet" href="{% static 'css/erp.css' %}"></head>
+<body class="d-flex align-items-center justify-content-center" style="min-height:100vh;background:#14304f">
+<div class="carte p-4" style="width:380px">
+  <h1 class="h4 mb-1">Ordo ERP</h1>
+  <p class="text-secondary mb-4">Gestion commerciale — connexion</p>
+  <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <div class="mb-3"><label class="form-label" for="id_username">Email</label>{{ form.username }}</div>
+    <div class="mb-3"><label class="form-label" for="id_password">Mot de passe</label>{{ form.password }}</div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn btn-primary w-100">Se connecter</button>
+  </form>
+</div>
+</body></html>

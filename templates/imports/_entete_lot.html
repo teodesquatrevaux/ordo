@@ -1,0 +1,16 @@
+{% load erp %}<div class="carte mb-3" id="entete-lot" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <div class="corps d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <div>{% badge_statut lot.statut lot.get_statut_display %} <span class="ms-2">{{ lot.nom_fichier }}</span> · <span class="text-secondary">{{ lot.date|date:"d/m/Y H:i" }} · {{ lot.get_source_display }} · {{ lot.utilisateur|default:"—" }} · {{ lot.duree_ms }} ms</span>
+      {% if lot.fichier %} · <a class="small" href="{% url 'lot_fichier' lot.pk %}">fichier original</a>{% endif %}</div>
+      <div class="mt-1 small">{{ lot.nb_commandes }} commande(s) · {{ lot.nb_lignes }} ligne(s) lue(s) ·
+        <span class="{% if lot.nb_a_verifier %}text-warning-emphasis fw-semibold{% endif %}">{{ lot.nb_a_verifier }} ligne(s) à vérifier</span> ·
+        <span class="{% if lot.nb_clients_inconnus %}text-warning-emphasis fw-semibold{% endif %}">{{ lot.nb_clients_inconnus }} client(s) inconnu(s)</span> · {{ lot.nb_doublons }} doublon(s)</div>
+    </div>
+    {% if perms.core.gerer_commandes and lot.statut != 'rejete' %}
+    <form method="post" action="{% url 'lot_valider' lot.pk %}">{% csrf_token %}
+      <button class="btn btn-success" {% if not nb_pretes %}disabled{% endif %}>Valider tout ce qui est prêt ({{ nb_pretes }})</button>
+    </form>
+    {% endif %}
+  </div>
+</div>

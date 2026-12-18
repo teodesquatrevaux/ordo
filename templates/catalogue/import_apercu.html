@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titre %}Aperçu de l'import{% endblock %}
+{% block fil %}<a href="{% url 'import_catalogue' %}" class="text-secondary small">Import du catalogue</a> / <h1 class="titre-page d-inline">Aperçu : {{ imp.nom_fichier }}</h1>{% endblock %}
+{% block contenu %}
+<div class="carte mb-3"><div class="corps d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div><span class="badge text-bg-success">{{ imp.nb_crees }} à créer</span> <span class="badge text-bg-primary">{{ imp.nb_modifies }} à modifier</span> <span class="badge text-bg-light border">{{ imp.nb_inchanges }} inchangé(s)</span> {% if imp.erreurs %}<span class="badge text-bg-warning">{{ imp.erreurs|length }} ligne(s) ignorée(s)</span>{% endif %}</div>
+  {% if imp.statut == 'apercu' %}
+  <form method="post" class="d-flex gap-2">{% csrf_token %}
+    <button name="action" value="abandonner" class="btn btn-outline-secondary">Abandonner</button>
+    <button name="action" value="appliquer" class="btn btn-primary" {% if not imp.nb_crees and not imp.nb_modifies %}disabled{% endif %}>Appliquer au catalogue</button>
+  </form>
+  {% else %}<span class="badge text-bg-secondary">{{ imp.get_statut_display }}</span>{% endif %}
+</div></div>
+{% if imp.erreurs %}<div class="alert alert-warning small">{% for e in imp.erreurs %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+<div class="carte">
+  <div class="entete"><span>{% if filtre == 'tout' %}Toutes les lignes{% else %}Changements uniquement{% endif %}</span><a class="small" href="?voir={% if filtre == 'tout' %}changements{% else %}tout{% endif %}">{% if filtre == 'tout' %}Voir les changements seulement{% else %}Voir tout{% endif %}</a></div>
+  <table class="table table-sm">
+    <thead><tr><th>Action</th><th>Réf</th><th>Désignation</th><th>Famille</th><th class="num">Page</th><th>Conditionnement</th><th class="num">Vendu par</th><th>Champs modifiés</th></tr></thead>
+    <tbody>{% for l in lignes %}<tr>
+      <td>{% if l.action == 'creation' %}<span class="badge text-bg-success">Création</span>{% elif l.action == 'modification' %}<span class="badge text-bg-primary">Modification</span>{% else %}<span class="badge text-bg-light border">Inchangé</span>{% endif %}</td>
+      <td class="ref">{{ l.ref }}</td><td class="small">{{ l.designation|truncatechars:70 }}</td><td class="small">{{ l.family }}</td><td class="num">{{ l.page|default:"" }}</td><td class="small">{{ l.pack_info }}</td><td class="num">{{ l.pack_size }}</td>
+      <td class="small">{{ l.changements|join:", " }}</td></tr>
+    {% empty %}<tr><td colspan="8" class="text-secondary">Aucun changement : le catalogue est déjà à jour.</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}

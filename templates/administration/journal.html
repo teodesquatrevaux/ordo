@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titre %}Journal d'audit{% endblock %}
+{% block fil %}<h1 class="titre-page">Journal d'audit</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete"><form class="d-flex gap-2 flex-wrap" method="get">
+    <select class="form-select form-select-sm" name="type" style="width:190px"><option value="">Tous les objets</option>{% for t in types %}<option value="{{ t }}" {% if request.GET.type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <select class="form-select form-select-sm" name="utilisateur" style="width:210px"><option value="">Tous les utilisateurs</option>{% for u in utilisateurs %}<option value="{{ u.pk }}" {% if request.GET.utilisateur == u.pk|stringformat:'s' %}selected{% endif %}>{{ u.email }}</option>{% endfor %}</select>
+    <input class="form-control form-control-sm" name="q" value="{{ request.GET.q }}" placeholder="Objet, message…" style="width:180px">
+    <input type="date" class="form-control form-control-sm" name="du" value="{{ request.GET.du }}" style="width:140px">
+    <input type="date" class="form-control form-control-sm" name="au" value="{{ request.GET.au }}" style="width:140px">
+    {% if request.GET.objet %}<input type="hidden" name="objet" value="{{ request.GET.objet }}">{% endif %}
+    <button class="btn btn-sm btn-outline-primary">Filtrer</button>{% if request.GET %}<a class="btn btn-sm btn-link" href="{% url 'journal' %}">Effacer</a>{% endif %}
+  </form></div>
+  {% with historique=page %}{% include "_historique.html" %}{% endwith %}
+  {% include "_pagination.html" %}
+</div>
+{% endblock %}

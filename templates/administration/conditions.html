@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titre %}Conditions de paiement{% endblock %}
+{% block fil %}<h1 class="titre-page">Conditions de paiement</h1>{% endblock %}
+{% block contenu %}
+<div class="row g-3">
+<div class="col-lg-7"><div class="carte"><table class="table table-hover"><thead><tr><th>Libellé</th><th class="num">Jours</th><th>Fin de mois</th><th>Par défaut</th></tr></thead><tbody>
+{% for c in conditions %}<tr><td><a href="{% url 'condition' c.pk %}">{{ c }}</a></td><td class="num">{{ c.jours }}</td><td>{% if c.fin_de_mois %}✓{% endif %}</td><td>{% if c.par_defaut %}✓{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="col-lg-5"><div class="carte"><div class="entete"><strong>{% if objet %}Modifier « {{ objet }} »{% else %}Nouvelle condition{% endif %}</strong></div><div class="corps">
+<form method="post">{% csrf_token %}{% include "_form_champs.html" with col=6 %}<button class="btn btn-primary mt-3">Enregistrer</button>{% if objet %} <a class="btn btn-link mt-3" href="{% url 'conditions' %}">Annuler</a>{% endif %}</form>
+<p class="small text-secondary mt-3 mb-0">Rappel (art. L441-10 du Code de commerce) : 60 jours date de facture ou 45 jours fin de mois au maximum.</p>
+</div></div></div>
+</div>
+{% endblock %}

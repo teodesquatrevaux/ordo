@@ -1,0 +1,4 @@
+﻿numero_commande_client;client;date_commande;date_livraison;ligne;reference;designation;quantite;prix_unitaire_ht
+TV-5530;Transports Vidal (fictif);2026-12-16;2026-12-22;1;15405;Pied à coulisse réglage fin 200 mm;8;32,5000
+TV-5530;Transports Vidal (fictif);2026-12-16;2026-12-22;2;15800;Micromètre 100-125 mm;1;96,0000
+TV-5530;Transports Vidal (fictif);2026-12-16;2026-12-22;3;FK13027;Equerre classe I PRO;2;57,9950

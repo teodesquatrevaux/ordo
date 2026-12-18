@@ -1,0 +1,10 @@
+{% load erp %}
+<div id="totaux-{{ commande.pk }}" {% if oob %}hx-swap-oob="true"{% endif %} class="d-flex justify-content-end border-top">
+  {% with t=commande.totaux %}
+  <table class="table table-sm w-auto mb-0 me-5">
+    <tr><td class="text-secondary text-end pe-4">Total HT</td><td class="num fw-semibold">{{ t.ht|euros }}</td></tr>
+    {% for d in t.details_tva %}<tr><td class="text-secondary small text-end pe-4">TVA {{ d.taux|pct }} sur {{ d.base|euros }}</td><td class="num small">{{ d.tva|euros }}</td></tr>{% endfor %}
+    <tr><td class="text-secondary text-end pe-4">Total TTC</td><td class="num fw-semibold">{{ t.ttc|euros }}</td></tr>
+  </table>
+  {% endwith %}
+</div>

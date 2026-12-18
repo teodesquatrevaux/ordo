@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titre %}Société{% endblock %}
+{% block fil %}<h1 class="titre-page">Société émettrice</h1>{% endblock %}
+{% block contenu %}
+<div class="carte"><div class="corps">
+<p class="small text-secondary">Ces informations figurent sur les accusés de réception, bons de livraison et factures (mentions légales).</p>
+{% if form.instance.logo %}<img src="{{ form.instance.logo.url }}" alt="Logo" style="max-height:60px" class="mb-3">{% endif %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{% include "_form_champs.html" %}<button class="btn btn-primary mt-3">Enregistrer</button></form>
+</div></div>
+{% endblock %}

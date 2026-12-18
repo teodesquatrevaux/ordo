@@ -1,0 +1,197 @@
+"""Parcours des écrans par rôle, actions principales de l'écran de contrôle et API REST."""
+import time
+
+import pytest
+from django.urls import reverse
+
+from catalogue.models import Article
+from core.demo import JETON_API_DEMO
+from core.models import JournalAudit
+from imports.models import LotImport
+from tiers.models import AliasArticleClient, Client, NomAlternatifClient
+from ventes.models import Commande
+
+
+@pytest.fixture
+def demo_complete(base):
+    from core.audit import contexte_audit
+    from core.models import Utilisateur
+    adv = Utilisateur.objects.get(email="adv@demo.test")
+    with contexte_audit(utilisateur=adv):
+        base.creer_commandes(adv)
+    return base
+
+
+def connecter(client, email):
+    assert client.login(username=email, password="demo2026")
+    return client
+
+
+def pages():
+    cmd = Commande.objects.filter(client__isnull=False).first()
+    lot = LotImport.objects.first()
+    c = Client.objects.first()
+    a = Article.objects.first()
+    return {
+        "/": "tous", "/commandes/": "voir_commandes", f"/commandes/{cmd.pk}/": "voir_commandes", "/commandes/nouvelle/": "gerer_commandes",
+        f"/commandes/{cmd.pk}/ar.pdf": "voir_commandes",
+        "/imports/": "importer_ordo", "/imports/historique/": "importer_ordo|voir_commandes", f"/imports/lots/{lot.pk}/": "importer_ordo|voir_commandes",
+        "/articles/": "voir_articles", f"/articles/{a.pk}/": "voir_articles", "/articles/nouveau/": "gerer_articles",
+        "/articles/import/": "importer_catalogue", "/articles/familles/": "voir_articles",
+        "/clients/": "voir_clients", f"/clients/{c.pk}/": "voir_clients", "/clients/nouveau/": "gerer_clients",
+        **{f"/clients/{c.pk}/?onglet={o}": "voir_clients" for o in ["adresses", "contacts", "remises", "alias", "noms", "commandes", "historique"]},
+        f"/clients/{c.pk}/remise/nouveau/": "gerer_clients", f"/clients/{c.pk}/alias/nouveau/": "gerer_clients",
+        "/fournisseurs/": "voir_articles|voir_achats",
+        "/administration/utilisateurs/": "administrer", "/administration/droits/": "administrer", "/administration/societe/": "administrer",
+        "/administration/conditions/": "administrer", "/administration/jetons-api/": "administrer", "/journal/": "voir_audit",
+    }
+
+
+@pytest.mark.parametrize("email", ["admin@demo.test", "adv@demo.test", "magasin@demo.test", "compta@demo.test"])
+def test_ecrans_par_role(client, demo_complete, email):
+    from core.models import Utilisateur
+    u = Utilisateur.objects.get(email=email)
+    connecter(client, email)
+    for url, droit in pages().items():
+        r = client.get(url)
+        autorise = droit == "tous" or any(u.has_perm(f"core.{d}") for d in droit.split("|"))
+        attendu = 200 if autorise else 403
+        assert r.status_code == attendu, f"{email} {url} -> {r.status_code}"
+
+
+def test_non_connecte_redirige(client, base):
+    r = client.get("/commandes/")
+    assert r.status_code == 302 and "/connexion/" in r["Location"]
+
+
+def test_ar_pdf(client, demo_complete):
+    connecter(client, "adv@demo.test")
+    cmd = Commande.objects.filter(statut="confirmee").first()
+    r = client.get(f"/commandes/{cmd.pk}/ar.pdf")
+    assert r.status_code == 200 and r["Content-Type"] == "application/pdf" and r.content[:4] == b"%PDF"
+
+
+def test_parcours_controle_import(client, base, fichier):
+    """Import écran -> correction de ligne avec « retenir » -> arrondi -> choix du client -> validation."""
+    connecter(client, "adv@demo.test")
+    r = client.post("/imports/exemples/03_reference_inconnue.csv/importer/")
+    lot = LotImport.objects.latest("id")
+    assert r.status_code == 302 and r["Location"] == f"/imports/lots/{lot.pk}/"
+    page = client.get(f"/imports/lots/{lot.pk}/").content.decode()
+    assert "Référence inconnue" in page and "a-verifier" in page
+    cmd = lot.commandes.get()
+    ligne = cmd.lignes.get(ref_recue="15405SS")
+    # formulaire de correction avec suggestion préremplie
+    r = client.get(f"/commandes/{cmd.pk}/lignes/{ligne.pk}/modifier/?article=15405S", HTTP_HX_REQUEST="true")
+    assert "15405S" in r.content.decode() and "Retenir pour ce client" in r.content.decode()
+    r = client.post(f"/commandes/{cmd.pk}/lignes/{ligne.pk}/modifier/", {"article_ref": "15405S — Pied", "quantite": "2", "prix_unitaire_ht": "29,50", "retenir": "on"},
+                    HTTP_HX_REQUEST="true", HTTP_HX_CURRENT_URL=f"http://testserver/imports/lots/{lot.pk}/")
+    assert r.status_code == 200 and 'hx-swap-oob="true"' in r.content.decode()
+    assert AliasArticleClient.objects.filter(client=cmd.client, ref_client="15405SS").exists()
+    # les deux autres lignes : 99999 supprimée, 46920O corrigée
+    l99 = cmd.lignes.get(ref_recue="99999")
+    client.post(f"/commandes/{cmd.pk}/lignes/{l99.pk}/supprimer/", HTTP_HX_REQUEST="true")
+    l46 = cmd.lignes.get(ref_recue="46920O")
+    client.post(f"/commandes/{cmd.pk}/lignes/{l46.pk}/modifier/", {"article_ref": "469200", "quantite": "1", "prix_unitaire_ht": ""}, HTTP_HX_REQUEST="true")
+    cmd.refresh_from_db()
+    assert cmd.nb_a_verifier == 0
+    r = client.post(f"/imports/lots/{lot.pk}/valider/")
+    cmd.refresh_from_db()
+    lot.refresh_from_db()
+    assert cmd.statut == "confirmee" and lot.statut == "valide"
+
+
+def test_arrondi_conditionnement_ecran(client, base):
+    connecter(client, "adv@demo.test")
+    client.post("/imports/exemples/04_conditionnement.csv/importer/")
+    lot = LotImport.objects.latest("id")
+    page = client.get(f"/imports/lots/{lot.pk}/").content.decode()
+    assert "Arrondir : 2 → 10 pièces, 1 lot de 10" in page
+    ligne = lot.commandes.get().lignes.get(ref_recue="R17101")
+    r = client.post(f"/commandes/{ligne.commande_id}/lignes/{ligne.pk}/arrondir/", HTTP_HX_REQUEST="true")
+    ligne.refresh_from_db()
+    assert ligne.quantite == 10 and not ligne.a_verifier
+
+
+def test_ecart_prix_affiche_les_deux_prix(client, base):
+    connecter(client, "adv@demo.test")
+    client.post("/imports/exemples/06_ecart_prix.csv/importer/")
+    page = client.get(f"/imports/lots/{LotImport.objects.latest('id').pk}/").content.decode()
+    assert "commande 32,50 | tarif 34,20" in page
+
+
+def test_client_inconnu_ecran_choisir_et_creer(client, base):
+    connecter(client, "adv@demo.test")
+    client.post("/imports/exemples/02_client_inconnu.csv/importer/")
+    lot = LotImport.objects.latest("id")
+    cmd = lot.commandes.get()
+    page = client.get(f"/imports/lots/{lot.pk}/").content.decode()
+    assert "Client inconnu" in page and "Atelier Martin Précision" in page and "Créer ce client" in page
+    martin = Client.objects.get(raison_sociale="Atelier Martin Précision")
+    # radio de suggestion cochée + liste déroulante laissée vide (même nom de champ)
+    client.post(f"/commandes/{cmd.pk}/client/", {"client": [martin.pk, ""], "retenir_nom": "1", "suivant": f"/imports/lots/{lot.pk}/"})
+    cmd.refresh_from_db()
+    assert cmd.client == martin and NomAlternatifClient.objects.filter(libelle="Ateliers Martin Precision").exists()
+    # création d'un client depuis l'écran de contrôle, rattaché à la commande
+    from imports.services import importer
+    from imports.lecture import COLONNES
+    contenu = ("\ufeff" + ";".join(COLONNES) + "\r\nZ-1;Forges du Plateau Neuf;2026-12-18;;1;18003;x;5;21,80\r\n").encode()
+    lot2 = importer(contenu, "z.csv")
+    cmd2 = lot2.commandes.get()
+    r = client.post("/clients/nouveau/", {"raison_sociale": "Forges du Plateau Neuf", "categorie": "industriel", "actif": "on",
+                                          "rattacher_commande": cmd2.pk, "suivant": f"/imports/lots/{lot2.pk}/"})
+    assert r.status_code == 302
+    cmd2.refresh_from_db()
+    assert cmd2.client.raison_sociale == "Forges du Plateau Neuf"
+
+
+def test_forcer_doublon_reserve_adv_admin(client, base):
+    connecter(client, "adv@demo.test")
+    client.post("/imports/exemples/01_commande_propre.csv/importer/")
+    client.post("/imports/exemples/07_doublon.csv/importer/")
+    lot = LotImport.objects.latest("id")
+    assert lot.nb_doublons == 1
+    client.logout()
+    connecter(client, "magasin@demo.test")
+    assert client.post(f"/imports/lots/{lot.pk}/forcer/0/").status_code == 403
+    client.logout()
+    connecter(client, "adv@demo.test")
+    assert "Forcer la création" in client.get(f"/imports/lots/{lot.pk}/").content.decode()
+    client.post(f"/imports/lots/{lot.pk}/forcer/0/")
+    assert Commande.objects.filter(ref_client="260311").count() == 2
+    assert JournalAudit.objects.filter(message__contains="forcée").exists()
+
+
+# --- API --------------------------------------------------------------------------------------------------------
+
+def test_api_import_multipart(client, base, fichier):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    debut = time.monotonic()
+    r = client.post("/api/v1/imports/", {"fichier": SimpleUploadedFile("03.csv", fichier("03_reference_inconnue.csv"), "text/csv")},
+                    HTTP_AUTHORIZATION=f"Token {JETON_API_DEMO}")
+    assert time.monotonic() - debut < 2
+    assert r.status_code == 201, r.content
+    d = r.json()
+    assert d["nb_commandes"] == 1 and d["nb_lignes_a_verifier"] == 3
+    assert d["commandes"][0]["client_reconnu"] is True
+    assert {a["reference"] for a in d["commandes"][0]["anomalies"]} == {"15405SS", "99999", "46920O"}
+    cmd = Commande.objects.get(numero=d["commandes"][0]["numero"])
+    assert cmd.origine == "ordo_api"
+    e = JournalAudit.objects.filter(objet_type="Commande", objet_id=str(cmd.pk), action="creation").get()
+    assert e.origine == "API" and e.utilisateur_libelle == "ordo-api@demo.test"
+    r2 = client.get(f"/api/v1/imports/{d['id']}/", HTTP_AUTHORIZATION=f"Token {JETON_API_DEMO}")
+    assert r2.status_code == 200 and r2.json()["lot"] == d["lot"]
+
+
+def test_api_import_corps_brut(client, base, fichier):
+    r = client.post("/api/v1/imports/?nom_fichier=08.csv", data=fichier("08_deux_commandes.csv"), content_type="text/csv",
+                    HTTP_AUTHORIZATION=f"Token {JETON_API_DEMO}")
+    assert r.status_code == 201 and r.json()["nb_commandes"] == 2 and r.json()["fichier"] == "08.csv"
+
+
+def test_api_fichier_illisible_et_authentification(client, base):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    r = client.post("/api/v1/imports/", {"fichier": SimpleUploadedFile("x.csv", b"a,b\n1,2\n")}, HTTP_AUTHORIZATION=f"Token {JETON_API_DEMO}")
+    assert r.status_code == 422 and r.json()["statut"] == "rejete"
+    assert client.post("/api/v1/imports/", {}).status_code in (401, 403)
+    assert client.post("/api/v1/imports/", {}, HTTP_AUTHORIZATION="Token faux").status_code == 401

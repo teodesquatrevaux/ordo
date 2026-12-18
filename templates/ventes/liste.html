@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Commandes clients{% endblock %}
+{% block fil %}<h1 class="titre-page">Commandes clients</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete">
+    <form class="d-flex gap-2 flex-wrap" method="get">
+      <input class="form-control form-control-sm" style="width:200px" name="q" value="{{ request.GET.q }}" placeholder="N°, réf. client, client, article">
+      <select class="form-select form-select-sm" style="width:170px" name="statut"><option value="">Tous statuts</option>{% for v, l in statuts %}<option value="{{ v }}" {% if request.GET.statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <select class="form-select form-select-sm" style="width:200px" name="client"><option value="">Tous clients</option>{% for c in clients %}<option value="{{ c.pk }}" {% if request.GET.client == c.pk|stringformat:'s' %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+      <select class="form-select form-select-sm" style="width:170px" name="origine"><option value="">Toutes origines</option>{% for v, l in origines %}<option value="{{ v }}" {% if request.GET.origine == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <input type="date" class="form-control form-control-sm" style="width:140px" name="du" value="{{ request.GET.du }}" title="Du">
+      <input type="date" class="form-control form-control-sm" style="width:140px" name="au" value="{{ request.GET.au }}" title="Au">
+      <div class="form-check align-self-center"><input class="form-check-input" type="checkbox" name="a_verifier" value="1" id="av" {% if request.GET.a_verifier %}checked{% endif %}><label class="form-check-label small" for="av">À vérifier</label></div>
+      <button class="btn btn-sm btn-outline-primary">Filtrer</button>
+    </form>
+    {% if perms.core.gerer_commandes %}<a class="btn btn-sm btn-primary" href="{% url 'commande_creer' %}">Nouvelle commande</a>{% endif %}
+  </div>
+  <table class="table table-hover">
+    <thead><tr><th>N°</th><th>Réf. client</th><th>Date</th><th>Client</th><th>Livraison souhaitée</th><th>Origine</th><th>Statut</th><th class="num">Total HT</th></tr></thead>
+    <tbody>{% for c in page %}
+      <tr class="{% if c.a_verifier %}a-verifier{% endif %}">
+        <td><a href="{% url 'commande' c.pk %}">{{ c.numero }}</a></td><td class="small">{{ c.ref_client }}</td><td>{{ c.date_commande|date:"d/m/Y" }}</td>
+        <td>{% if c.client %}{{ c.client }}{% else %}<span class="motif motif-bloquant">Client inconnu</span> {{ c.client_nom_recu }}{% endif %}</td>
+        <td>{{ c.date_livraison|date:"d/m/Y"|default:"—" }}</td><td class="small">{{ c.get_origine_display }}</td>
+        <td>{% badge_statut c.statut c.get_statut_display %}{% if c.a_verifier %} <span class="motif motif-bloquant">{{ c.nb_a_verifier }} à vérifier</span>{% endif %}</td>
+        <td class="num">{{ c.total_ht|euros }}</td></tr>
+    {% empty %}<tr><td colspan="8" class="text-secondary">Aucune commande.</td></tr>{% endfor %}</tbody>
+  </table>
+  {% include "_pagination.html" %}
+</div>
+{% endblock %}

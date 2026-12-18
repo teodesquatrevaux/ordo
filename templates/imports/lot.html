@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Contrôle {{ lot.numero }}{% endblock %}
+{% block fil %}<a href="{% url 'imports' %}" class="text-secondary small">Import Ordo</a> / <h1 class="titre-page d-inline">Contrôle du lot {{ lot.numero }}</h1>{% endblock %}
+{% block contenu %}
+{% include "imports/_entete_lot.html" %}
+
+{% if lot.erreurs %}<div class="alert alert-danger"><strong>Fichier rejeté.</strong> {% for e in lot.erreurs %}<div>{{ e }}</div>{% endfor %}<div class="small mt-1">Aucune commande n'a été créée. Corrigez le fichier dans Ordo puis réimportez-le.</div></div>{% endif %}
+{% if lot.avertissements %}<div class="alert alert-warning py-2 small">{% for a in lot.avertissements %}<div>{{ a }}</div>{% endfor %}</div>{% endif %}
+
+{% if lot.doublons %}
+<div class="carte mb-3" style="border-color:#f0c36d">
+  <div class="entete"><strong>Doublons non créés</strong><span class="small text-secondary">Même client et même n° de commande client déjà importés</span></div>
+  <table class="table">
+    <thead><tr><th>N° commande client</th><th>Client reçu</th><th class="num">Lignes</th><th>Déjà importée dans</th><th></th></tr></thead>
+    <tbody>{% for d in lot.doublons %}<tr>
+      <td>{{ d.donnees.numero_commande_client }}</td><td>{{ d.donnees.client }}</td><td class="num">{{ d.donnees.lignes|length }}</td>
+      <td><a href="{% url 'commande' d.commande_existante_id %}">{{ d.commande_existante }}</a></td>
+      <td class="text-end">{% if d.force %}<span class="small">Créée quand même : {{ d.commande_creee }} (par {{ d.force_par }})</span>
+        {% elif peut_forcer %}<form method="post" action="{% url 'lot_forcer' lot.pk forloop.counter0 %}" class="m-0">{% csrf_token %}<button class="btn btn-sm btn-outline-warning">Forcer la création</button></form>
+        {% else %}<span class="small text-secondary">Réservé ADV / administrateur</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+
+{% for b in blocs %}
+{% with commande=b.commande lignes=b.lignes totaux=b.totaux raisons=b.raisons peut_modifier=b.peut_modifier peut_gerer=b.peut_gerer suggestions_clients=b.suggestions_clients %}
+<div class="carte mb-3" id="commande-{{ commande.pk }}" {% if commande.a_verifier %}style="border-color:#f0c36d"{% endif %}>
+  <div class="entete">
+    <div><a href="{% url 'commande' commande.pk %}" class="fw-semibold">{{ commande.numero }}</a>
+      <span class="text-secondary"> · n° client {{ commande.ref_client|default:"(aucun)" }} · du {{ commande.date_commande|date:"d/m/Y" }}{% if commande.date_livraison %} · livraison souhaitée {{ commande.date_livraison|date:"d/m/Y" }}{% endif %}</span></div>
+    {% include "ventes/_etat.html" %}
+  </div>
+  <div class="corps pb-2">{% include "ventes/_client.html" %}
+    {% if commande.commentaire %}<div class="small text-secondary mt-2" style="white-space:pre-line">{{ commande.commentaire }}</div>{% endif %}</div>
+  {% include "ventes/_lignes.html" %}
+</div>
+{% endwith %}
+{% empty %}
+{% if not lot.erreurs and not lot.doublons %}<div class="carte corps text-secondary">Aucune commande dans ce lot.</div>{% endif %}
+{% endfor %}
+{% endblock %}

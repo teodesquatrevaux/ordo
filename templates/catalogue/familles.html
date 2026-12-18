@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titre %}Familles{% endblock %}
+{% block fil %}<h1 class="titre-page">Familles d'articles</h1>{% endblock %}
+{% block contenu %}
+<div class="row g-3">
+<div class="col-lg-7"><div class="carte"><table class="table table-hover">
+  <thead><tr><th>Famille</th><th class="num">Articles</th><th></th></tr></thead>
+  <tbody>{% for f in familles %}<tr><td>{{ f }}</td><td class="num"><a href="{% url 'articles' %}?famille={{ f.pk }}">{{ f.nb }}</a></td><td class="text-end">{% if form %}<a class="small" href="{% url 'famille' f.pk %}">Renommer</a>{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% if form %}<div class="col-lg-5"><div class="carte"><div class="entete"><strong>{% if objet %}Renommer « {{ objet }} »{% else %}Nouvelle famille{% endif %}</strong></div><div class="corps">
+<form method="post">{% csrf_token %}{% include "_form_champs.html" with col=12 %}<button class="btn btn-primary mt-3">Enregistrer</button>{% if objet %} <a href="{% url 'familles' %}" class="btn btn-link">Annuler</a>{% endif %}</form>
+</div></div></div>{% endif %}
+</div>
+{% endblock %}

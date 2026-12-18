@@ -1,0 +1,13 @@
+<div id="etat-{{ commande.pk }}" {% if oob %}hx-swap-oob="true"{% endif %} class="d-flex align-items-center gap-2 flex-wrap">
+  {% load erp %}{% badge_statut commande.statut commande.get_statut_display %}
+  {% if commande.statut == 'brouillon' %}
+    {% if raisons %}<span class="small text-warning-emphasis">{{ raisons|join:" " }}</span>
+    {% else %}<span class="small text-success">Prête à être validée.</span>{% endif %}
+    {% if peut_gerer %}
+    <form method="post" action="{% url 'commande_action' commande.pk 'confirmer' %}" class="m-0">{% csrf_token %}
+      <input type="hidden" name="suivant" value="{{ page_courante }}#commande-{{ commande.pk }}">
+      <button class="btn btn-sm btn-success" {% if raisons %}disabled title="{{ raisons|join:' ' }}"{% endif %}>{% if commande.lot_import_id %}Valider{% else %}Confirmer{% endif %}</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</div>

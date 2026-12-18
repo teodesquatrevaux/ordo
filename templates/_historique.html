@@ -1,0 +1,8 @@
+<table class="table table-sm">
+  <thead><tr><th>Date</th><th>Utilisateur</th><th>Origine</th><th>Action</th><th>Objet</th><th>Détail</th></tr></thead>
+  <tbody>{% for h in historique %}<tr>
+    <td class="small text-nowrap">{{ h.date|date:"d/m/Y H:i" }}</td><td class="small">{{ h.utilisateur_libelle }}</td><td class="small">{{ h.origine }}</td>
+    <td class="small">{{ h.get_action_display }}</td><td class="small">{{ h.objet_type }} · {{ h.objet_libelle|truncatechars:50 }}</td>
+    <td class="small">{% if h.message %}<div><strong>{{ h.message }}</strong></div>{% endif %}{% if h.action == 'modification' %}{% for champ, v in h.changements.items %}<div>{{ champ }} : <span class="diff-avant">{{ v.0|default:"∅" }}</span> → <span class="diff-apres">{{ v.1|default:"∅" }}</span></div>{% endfor %}{% elif h.action == 'creation' %}<span class="text-secondary">{{ h.changements|length }} champ(s) renseigné(s)</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="text-secondary">Aucune entrée.</td></tr>{% endfor %}</tbody>
+</table>

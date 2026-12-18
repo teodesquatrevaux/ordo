@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block titre %}Utilisateur{% endblock %}
+{% block fil %}<a href="{% url 'utilisateurs' %}" class="text-secondary small">Utilisateurs</a> / <h1 class="titre-page d-inline">{{ objet.email|default:"Nouvel utilisateur" }}</h1>{% endblock %}
+{% block contenu %}
+<div class="carte"><div class="corps"><form method="post" autocomplete="off">{% csrf_token %}{% include "_form_champs.html" %}<button class="btn btn-primary mt-3">Enregistrer</button></form></div></div>
+{% endblock %}

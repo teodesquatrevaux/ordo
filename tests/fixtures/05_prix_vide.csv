@@ -1,0 +1,4 @@
+﻿numero_commande_client;client;date_commande;date_livraison;ligne;reference;designation;quantite;prix_unitaire_ht
+;Atelier Lefèvre (fictif);2026-12-16;2026-12-23;1;469200;Pied à coulisse digital 200 mm;4;
+;Atelier Lefèvre (fictif);2026-12-16;2026-12-23;2;CR2032;Piles CR2032;20;
+;Atelier Lefèvre (fictif);2026-12-16;2026-12-23;3;M2/30;Comparateur grande course;1;72,0000

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titre %}Utilisateurs{% endblock %}
+{% block fil %}<h1 class="titre-page">Utilisateurs</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete"><span class="small text-secondary">Connexion par email et mot de passe. Les droits dépendent du rôle (Administration › Droits par rôle).</span><a class="btn btn-sm btn-primary" href="{% url 'utilisateur_creer' %}">Nouvel utilisateur</a></div>
+  <table class="table table-hover"><thead><tr><th>Email</th><th>Nom</th><th>Rôle</th><th>Statut</th><th>Dernière connexion</th></tr></thead><tbody>
+  {% for u in utilisateurs %}<tr><td><a href="{% url 'utilisateur' u.pk %}">{{ u.email }}</a></td><td>{{ u.nom }}</td><td>{{ u.role|default:"—" }}</td><td>{% if u.is_active %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Désactivé</span>{% endif %}</td><td class="small">{{ u.last_login|date:"d/m/Y H:i"|default:"jamais" }}</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endblock %}

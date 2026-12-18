@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Import Ordo{% endblock %}
+{% block fil %}<h1 class="titre-page">Import Ordo</h1>{% endblock %}
+{% block contenu %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="carte mb-3">
+      <div class="entete"><strong>Importer un fichier Ordo</strong></div>
+      <div class="corps">
+        <form method="post" enctype="multipart/form-data" class="d-flex gap-2">{% csrf_token %}
+          <input class="form-control" type="file" name="fichier" accept=".csv,text/csv" required>
+          <button class="btn btn-primary text-nowrap">Importer</button>
+        </form>
+        <div class="small text-secondary mt-3">
+          Format : CSV séparateur <code>;</code>, UTF-8 (avec BOM), virgule ou point décimal, une ligne par article :
+          <pre class="bg-light p-2 rounded mt-1 mb-2">numero_commande_client;client;date_commande;date_livraison;ligne;reference;designation;quantite;prix_unitaire_ht</pre>
+          Les lignes sont regroupées par n° de commande client. Une référence inconnue, une quantité ou un prix vide ne bloquent jamais l'import :
+          la ligne est créée « à vérifier » et se corrige sur l'écran de contrôle avant validation. Prix vide = tarif client.
+          Les commandes sont aussi reçues par l'API (<code>POST /api/v1/imports/</code>).
+        </div>
+      </div>
+    </div>
+    <div class="carte">
+      <div class="entete"><strong>Derniers lots</strong><a class="small" href="{% url 'imports_historique' %}">Historique complet</a></div>
+      <table class="table table-hover">
+        <thead><tr><th>Lot</th><th>Fichier</th><th>Source</th><th class="num">Cdes</th><th class="num">À vérifier</th><th>Statut</th></tr></thead>
+        <tbody>{% for l in lots %}<tr><td><a href="{% url 'lot' l.pk %}">{{ l.numero }}</a><div class="small text-secondary">{{ l.date|date:"d/m H:i" }}</div></td><td class="small">{{ l.nom_fichier|truncatechars:32 }}</td><td class="small">{{ l.get_source_display }}</td><td class="num">{{ l.nb_commandes }}</td><td class="num">{{ l.nb_a_verifier }}</td><td>{% badge_statut l.statut l.get_statut_display %}</td></tr>
+        {% empty %}<tr><td colspan="6" class="text-secondary">Aucun import.</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="carte">
+      <div class="entete"><strong>Fichiers d'exemple (démo)</strong><span class="small text-secondary">tests/fixtures/ — format Ordo exact</span></div>
+      <table class="table">
+        <tbody>{% for e in exemples %}<tr>
+          <td><span class="ref small">{{ e.nom }}</span><div class="small text-secondary">{{ e.description }}</div></td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-secondary py-0" href="{% url 'exemple_telecharger' e.nom %}">Télécharger</a>
+            <form method="post" action="{% url 'exemple_importer' e.nom %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-primary py-0">Importer</button></form>
+          </td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titre %}Clients{% endblock %}
+{% block fil %}<h1 class="titre-page">Clients</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete">
+    <form class="d-flex gap-2" method="get">
+      <input class="form-control form-control-sm" style="width:260px" name="q" value="{{ request.GET.q }}" placeholder="Nom, code, SIRET, nom alternatif…">
+      <select class="form-select form-select-sm" style="width:160px" name="categorie"><option value="">Toutes catégories</option>{% for v, l in categories %}<option value="{{ v }}" {% if request.GET.categorie == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <select class="form-select form-select-sm" style="width:120px" name="statut"><option value="actifs">Actifs</option><option value="tous" {% if request.GET.statut == 'tous' %}selected{% endif %}>Tous</option></select>
+      <button class="btn btn-sm btn-outline-primary">Filtrer</button>
+    </form>
+    {% if perms.core.gerer_clients %}<a class="btn btn-sm btn-primary" href="{% url 'client_creer' %}">Nouveau client</a>{% endif %}
+  </div>
+  <table class="table table-hover">
+    <thead><tr><th>Code</th><th>Raison sociale</th><th>Catégorie</th><th>SIRET</th><th>Conditions de paiement</th><th class="num">Commandes</th></tr></thead>
+    <tbody>{% for c in page %}<tr>
+      <td class="ref">{{ c.code }}</td><td><a href="{% url 'client' c.pk %}">{{ c.raison_sociale }}</a>{% if not c.actif %} <span class="badge text-bg-secondary">Inactif</span>{% endif %}</td>
+      <td>{{ c.get_categorie_display }}</td><td class="ref small">{{ c.siret }}</td><td class="small">{{ c.condition_paiement|default:"—" }}</td><td class="num">{{ c.nb_commandes }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="text-secondary">Aucun client.</td></tr>{% endfor %}</tbody>
+  </table>
+  {% include "_pagination.html" %}
+</div>
+{% endblock %}

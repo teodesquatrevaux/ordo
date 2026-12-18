@@ -1,0 +1,4 @@
+﻿numero_commande_client;client;date_commande;date_livraison;ligne;reference;designation;quantite;prix_unitaire_ht
+GO-77102;Établissements Garnier Outillage (fictif);2026-12-15;2026-12-19;1;R17101;Réglet inox 150 mm;2;2,4800
+GO-77102;Établissements Garnier Outillage (fictif);2026-12-15;2026-12-19;2;A18905;Mesure roulante LockFlex 5 m;12;8,3300
+GO-77102;Établissements Garnier Outillage (fictif);2026-12-15;2026-12-19;3;R17006;Réglet inox 1000 mm;1;17,6000

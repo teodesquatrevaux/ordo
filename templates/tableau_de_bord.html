@@ -1,0 +1,77 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block fil %}<h1 class="titre-page">Tableau de bord</h1>{% endblock %}
+{% block contenu %}
+<div class="row g-3 mb-3">
+  {% if perms.core.voir_commandes %}
+  <div class="col-md-3"><a class="lien-discret" href="{% url 'commandes' %}?du={{ aujourd_hui|date:'Y-m-d' }}"><div class="carte kpi"><div class="valeur">{{ commandes_du_jour|length }}</div><div class="libelle">Commandes du jour</div></div></a></div>
+  <div class="col-md-3"><a class="lien-discret" href="{% url 'commandes' %}?a_verifier=1"><div class="carte kpi" {% if commandes_a_verifier %}style="border-color:#f0a500"{% endif %}><div class="valeur {% if commandes_a_verifier %}text-warning-emphasis{% endif %}">{{ commandes_a_verifier|length }}</div><div class="libelle">Commandes à vérifier</div></div></a></div>
+  <div class="col-md-3"><div class="carte kpi"><div class="valeur">{{ montant_confirme_mois|euros }}</div><div class="libelle">Commandes confirmées ce mois (HT, {{ nb_confirmees_mois }})</div></div></div>
+  {% endif %}
+  {% if alertes_stock is not None %}
+  <div class="col-md-3"><div class="carte kpi" {% if nb_ruptures %}style="border-color:#dc3545"{% endif %}><div class="valeur {% if nb_ruptures %}text-danger{% endif %}">{{ nb_ruptures }}</div><div class="libelle">Ruptures de stock ({{ alertes_stock|length }} sous le seuil)</div></div></div>
+  {% endif %}
+</div>
+<p class="text-secondary small mb-3">Le chiffre d'affaires facturé et les factures en retard s'afficheront ici avec le module Facturation (lot 3).</p>
+
+<div class="row g-3">
+  {% if perms.core.voir_commandes %}
+  <div class="col-lg-7">
+    <div class="carte mb-3">
+      <div class="entete"><strong>Commandes à vérifier</strong><a href="{% url 'commandes' %}?a_verifier=1" class="small">Tout voir</a></div>
+      <table class="table table-hover">
+        <thead><tr><th>Commande</th><th>Client</th><th>Origine</th><th class="num">Lignes à vérifier</th></tr></thead>
+        <tbody>
+        {% for c in commandes_a_verifier|slice:":10" %}
+          <tr><td><a href="{% if c.lot_import_id %}{% url 'lot' c.lot_import_id %}#commande-{{ c.pk }}{% else %}{% url 'commande' c.pk %}{% endif %}">{{ c.numero }}</a> <span class="text-secondary small">{{ c.ref_client }}</span></td>
+            <td>{% if c.client %}{{ c.client }}{% else %}<span class="motif motif-bloquant">Client inconnu</span> {{ c.client_nom_recu }}{% endif %}</td>
+            <td class="small">{{ c.get_origine_display }}</td><td class="num">{{ c.nb_a_verifier }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-secondary">Rien à vérifier.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="carte">
+      <div class="entete"><strong>Commandes du jour</strong></div>
+      <table class="table table-hover">
+        <thead><tr><th>Commande</th><th>Client</th><th>Statut</th><th class="num">Total HT</th></tr></thead>
+        <tbody>
+        {% for c in commandes_du_jour %}
+          <tr><td><a href="{% url 'commande' c.pk %}">{{ c.numero }}</a></td><td>{{ c.nom_client }}</td><td>{% badge_statut c.statut c.get_statut_display %}</td><td class="num">{{ c.total_ht|euros }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-secondary">Aucune commande aujourd'hui.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    {% if perms.core.importer_ordo %}
+    <div class="carte mb-3">
+      <div class="entete"><strong>Derniers imports Ordo</strong><a href="{% url 'imports' %}" class="btn btn-sm btn-primary">Importer</a></div>
+      <table class="table">
+        <tbody>
+        {% for l in derniers_lots %}
+          <tr><td><a href="{% url 'lot' l.pk %}">{{ l.numero }}</a><div class="small text-secondary">{{ l.date|date:"d/m H:i" }} · {{ l.get_source_display }}</div></td>
+            <td class="small">{{ l.nb_commandes }} cde · {{ l.nb_a_verifier }} à vérifier</td><td>{% badge_statut l.statut l.get_statut_display %}</td></tr>
+        {% empty %}<tr><td class="text-secondary">Aucun import.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  {% endif %}
+  {% if alertes_stock is not None %}
+    <div class="carte">
+      <div class="entete"><strong>Stock sous le seuil d'alerte</strong></div>
+      <table class="table">
+        <thead><tr><th>Article</th><th class="num">Physique</th><th class="num">Réservé</th><th class="num">Dispo</th><th class="num">Seuil</th></tr></thead>
+        <tbody>
+        {% for a in alertes_stock|slice:":15" %}
+          <tr><td><a class="ref" href="{% url 'article' a.pk %}">{{ a.ref }}</a> <span class="small text-secondary">{{ a.designation|truncatechars:35 }}</span></td>
+            <td class="num">{{ a.stock.physique }}</td><td class="num">{{ a.stock.reserve }}</td>
+            <td class="num {% if a.stock.disponible <= 0 %}text-danger fw-semibold{% endif %}">{{ a.stock.disponible }}</td><td class="num">{{ a.seuil_alerte }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-secondary">Aucune alerte.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  {% if perms.core.voir_commandes %}</div>{% endif %}
+</div>
+{% endblock %}

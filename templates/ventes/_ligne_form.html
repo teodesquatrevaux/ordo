@@ -1,0 +1,23 @@
+{% load erp %}
+<tr id="ligne-{{ ligne.pk }}" class="table-active">
+  <td class="text-secondary">{{ ligne.numero }}</td>
+  <td colspan="8">
+    <form hx-post="{% url 'ligne_modifier' ligne.commande_id ligne.pk %}" hx-target="#ligne-{{ ligne.pk }}" hx-swap="outerHTML" class="py-1">
+      {% if ligne.ref_recue or ligne.donnees_import %}<div class="small text-secondary mb-2">Reçu d'Ordo : réf. <span class="ref">{{ ligne.ref_recue|default:"(vide)" }}</span> · « {{ ligne.donnees_import.designation|default:ligne.designation }} » · qté « {{ ligne.donnees_import.quantite|default:"" }} » · prix « {{ ligne.donnees_import.prix_unitaire_ht|default:"" }} »</div>{% endif %}
+      {% if suggestions %}<div class="mb-2 small">Suggestions :
+        {% for s in suggestions %}<button type="button" class="btn btn-sm btn-outline-secondary py-0 me-1" hx-get="{% url 'ligne_modifier' ligne.commande_id ligne.pk %}?article={{ s.ref|urlencode }}" hx-target="#ligne-{{ ligne.pk }}" hx-swap="outerHTML"><span class="ref">{{ s.ref }}</span> {{ s.designation|truncatechars:40 }}</button>{% endfor %}
+      </div>{% endif %}
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3"><label class="form-label">Article</label>{{ form.article_ref }}{% for e in form.article_ref.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+        <div class="col-md-4"><label class="form-label">Désignation</label>{{ form.designation }}</div>
+        <div class="col-md-1"><label class="form-label">Quantité</label>{{ form.quantite }}{% for e in form.quantite.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+        <div class="col-md-2"><label class="form-label">PU HT</label>{{ form.prix_unitaire_ht }}<div class="form-text">Vide = tarif client{% if ligne.prix_tarif_ht is not None %} ({{ ligne.prix_tarif_ht|prix }}){% endif %}</div>{% for e in form.prix_unitaire_ht.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+        <div class="col-md-2 text-end"><button class="btn btn-sm btn-primary">Enregistrer</button> <button type="button" class="btn btn-sm btn-link" hx-get="{% url 'ligne' ligne.commande_id ligne.pk %}" hx-target="#ligne-{{ ligne.pk }}" hx-swap="outerHTML">Annuler</button></div>
+      </div>
+      <div class="d-flex gap-4 mt-2">
+        {% if ligne.article and ligne.article.pack_size > 1 or 'conditionnement' in ligne.motifs %}<div class="form-check">{{ form.conditionnement_accepte }} <label class="form-check-label small" for="{{ form.conditionnement_accepte.id_for_label }}">Accepter une quantité hors conditionnement{% if ligne.article %} (vendu par {{ ligne.article.pack_size }}){% endif %}</label></div>{% endif %}
+        {% if commande.client and ligne.ref_recue %}{% if not ligne.article or ligne.ref_recue|upper != ligne.article.ref|upper %}<div class="form-check">{{ form.retenir }} <label class="form-check-label small" for="{{ form.retenir.id_for_label }}">Retenir pour ce client : « {{ ligne.ref_recue }} » = l'article choisi </label></div>{% endif %}{% endif %}
+      </div>
+    </form>
+  </td>
+</tr>

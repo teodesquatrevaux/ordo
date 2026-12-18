@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}{{ commande.numero }}{% endblock %}
+{% block fil %}<a href="{% url 'commandes' %}" class="text-secondary small">Commandes</a> / <h1 class="titre-page d-inline">{{ commande.numero }}</h1>{% if commande.ref_client %} <span class="text-secondary">· réf. client {{ commande.ref_client }}</span>{% endif %}{% endblock %}
+{% block contenu %}
+<div class="carte mb-3" id="commande-{{ commande.pk }}">
+  <div class="entete">
+    {% include "ventes/_etat.html" %}
+    <div class="d-flex gap-2">
+      {% if commande.client %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'commande_ar' commande.pk %}" target="_blank">Accusé de réception (PDF){% if commande.statut == 'brouillon' %} — projet{% endif %}</a>{% endif %}
+      {% if peut_gerer %}
+        {% if commande.statut == 'confirmee' %}<form method="post" action="{% url 'commande_action' commande.pk 'brouillon' %}" class="m-0">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Repasser en brouillon</button></form>{% endif %}
+        {% if commande.statut == 'brouillon' or commande.statut == 'confirmee' %}
+        <button class="btn btn-sm btn-outline-danger" data-bs-toggle="collapse" data-bs-target="#annulation">Annuler la commande</button>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+  <div class="collapse" id="annulation"><form method="post" action="{% url 'commande_action' commande.pk 'annuler' %}" class="d-flex gap-2 p-3 border-bottom bg-light">{% csrf_token %}
+    <input class="form-control form-control-sm" name="motif" placeholder="Motif de l'annulation (journalisé)" required><button class="btn btn-sm btn-danger text-nowrap">Confirmer l'annulation</button></form></div>
+  <div class="corps">
+    <div class="row g-3">
+      <div class="col-md-5"><div class="form-label">Client</div>{% include "ventes/_client.html" %}</div>
+      <div class="col-md-7">
+        <div class="row small">
+          <div class="col-sm-4"><div class="form-label">Date de commande</div>{{ commande.date_commande|date:"d/m/Y" }}</div>
+          <div class="col-sm-4"><div class="form-label">Livraison souhaitée</div>{{ commande.date_livraison|date:"d/m/Y"|default:"—" }}</div>
+          <div class="col-sm-4"><div class="form-label">Origine</div>{{ commande.get_origine_display }}{% if commande.lot_import %} · <a href="{% url 'lot' commande.lot_import_id %}">{{ commande.lot_import.numero }}</a>{% endif %}</div>
+          <div class="col-sm-6 mt-2"><div class="form-label">Livraison</div>{% if commande.adresse_livraison %}{{ commande.adresse_livraison.lignes|join:", " }}{% else %}—{% endif %}</div>
+          <div class="col-sm-6 mt-2"><div class="form-label">Facturation</div>{% if commande.adresse_facturation %}{{ commande.adresse_facturation.lignes|join:", " }}{% else %}—{% endif %}</div>
+          {% if commande.commentaire %}<div class="col-12 mt-2"><div class="form-label">Commentaire</div><span style="white-space:pre-line">{{ commande.commentaire }}</span></div>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% include "ventes/_lignes.html" %}
+</div>
+
+<div class="row g-3">
+  {% if form and commande.statut != 'annulee' %}
+  <div class="col-lg-6"><div class="carte">
+    <div class="entete"><strong>En-tête de la commande</strong></div>
+    <div class="corps"><form method="post">{% csrf_token %}{% include "_form_champs.html" with col=6 %}<button class="btn btn-sm btn-primary mt-3">Enregistrer l'en-tête</button></form></div>
+  </div></div>
+  {% endif %}
+  <div class="col-lg-6"><div class="carte">
+    <div class="entete"><strong>Historique</strong>{% if perms.core.voir_audit %}<a class="small" href="{% url 'journal' %}?type=Commande&objet={{ commande.pk }}">Journal complet</a>{% endif %}</div>
+    {% include "_historique.html" %}
+  </div></div>
+</div>
+{% endblock %}

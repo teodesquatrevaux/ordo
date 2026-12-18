@@ -1,0 +1,16 @@
+{% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+<div class="row g-3">
+{% for champ in form.visible_fields %}
+  <div class="{% if champ.field.widget.input_type == 'checkbox' %}col-md-{{ col|default:4 }} d-flex align-items-end{% elif champ.field.widget.attrs.rows %}col-12{% else %}col-md-{{ col|default:4 }}{% endif %}">
+    {% if champ.field.widget.input_type == 'checkbox' %}
+      <div class="form-check">{{ champ }} <label class="form-check-label" for="{{ champ.id_for_label }}">{{ champ.label }}</label></div>
+    {% else %}
+      <label class="form-label" for="{{ champ.id_for_label }}">{{ champ.label }}{% if champ.field.required %} *{% endif %}</label>
+      {{ champ }}
+    {% endif %}
+    {% if champ.help_text %}<div class="form-text">{{ champ.help_text }}</div>{% endif %}
+    {% for e in champ.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+  </div>
+{% endfor %}
+</div>
+{% for h in form.hidden_fields %}{{ h }}{% endfor %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}{{ client }}{% endblock %}
+{% block fil %}<a href="{% url 'clients' %}" class="text-secondary small">Clients</a> / <h1 class="titre-page d-inline">{{ client }}</h1> <span class="ref text-secondary">{{ client.code }}</span>{% endblock %}
+{% block contenu %}
+<div class="d-flex justify-content-end gap-2 mb-2">
+  {% if perms.core.gerer_commandes %}<a class="btn btn-sm btn-primary" href="{% url 'commande_creer' %}?client={{ client.pk }}">Nouvelle commande</a>{% endif %}
+</div>
+<ul class="nav nav-tabs mb-0">
+  <li class="nav-item"><a class="nav-link {% if onglet == 'infos' %}active{% endif %}" href="?onglet=infos">Informations</a></li>
+  <li class="nav-item"><a class="nav-link {% if onglet == 'adresses' %}active{% endif %}" href="?onglet=adresses">Adresses ({{ adresses|length }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if onglet == 'contacts' %}active{% endif %}" href="?onglet=contacts">Contacts ({{ contacts|length }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if onglet == 'remises' %}active{% endif %}" href="?onglet=remises">Remises ({{ remises|length }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if onglet == 'alias' %}active{% endif %}" href="?onglet=alias">Références client ({{ alias|length }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if onglet == 'noms' %}active{% endif %}" href="?onglet=noms">Noms alternatifs ({{ noms|length }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if onglet == 'commandes' %}active{% endif %}" href="?onglet=commandes">Commandes</a></li>
+  <li class="nav-item"><a class="nav-link {% if onglet == 'historique' %}active{% endif %}" href="?onglet=historique">Historique</a></li>
+</ul>
+<div class="carte" style="border-top-left-radius:0">
+{% if onglet == 'infos' %}
+  <div class="corps">
+  {% if form %}<form method="post">{% csrf_token %}{% include "_form_champs.html" %}<button class="btn btn-primary mt-3">Enregistrer</button></form>
+  {% else %}
+  <dl class="row mb-0"><dt class="col-sm-3">Catégorie</dt><dd class="col-sm-9">{{ client.get_categorie_display }}</dd><dt class="col-sm-3">SIRET</dt><dd class="col-sm-9">{{ client.siret }}</dd><dt class="col-sm-3">TVA intracom.</dt><dd class="col-sm-9">{{ client.tva_intra }}</dd><dt class="col-sm-3">Paiement</dt><dd class="col-sm-9">{{ client.condition_paiement }}</dd><dt class="col-sm-3">Contact</dt><dd class="col-sm-9">{{ client.telephone }} {{ client.email }}</dd></dl>
+  {% endif %}
+  </div>
+{% elif onglet == 'adresses' %}
+  <table class="table"><thead><tr><th>Type</th><th>Libellé</th><th>Adresse</th><th>Par défaut</th><th></th></tr></thead><tbody>
+  {% for a in adresses %}<tr><td>{{ a.get_type_display }}</td><td>{{ a.libelle }}</td><td>{{ a.lignes|join:", " }}</td><td>{% if a.par_defaut %}✓{% endif %}</td><td class="text-end">{% if perms.core.gerer_clients %}<a class="small" href="{% url 'client_enfant' client.pk 'adresse' a.pk %}">Modifier</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="text-secondary">Aucune adresse.</td></tr>{% endfor %}</tbody></table>
+  {% if perms.core.gerer_clients %}<div class="p-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'client_enfant_creer' client.pk 'adresse' %}">Ajouter une adresse</a></div>{% endif %}
+{% elif onglet == 'contacts' %}
+  <table class="table"><thead><tr><th>Nom</th><th>Fonction</th><th>Email</th><th>Téléphone</th><th>AR</th><th>Factures</th><th></th></tr></thead><tbody>
+  {% for c in contacts %}<tr><td>{{ c.nom }}</td><td>{{ c.fonction }}</td><td>{{ c.email }}</td><td>{{ c.telephone }}</td><td>{% if c.recoit_ar %}✓{% endif %}</td><td>{% if c.recoit_factures %}✓{% endif %}</td><td class="text-end">{% if perms.core.gerer_clients %}<a class="small" href="{% url 'client_enfant' client.pk 'contact' c.pk %}">Modifier</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="7" class="text-secondary">Aucun contact.</td></tr>{% endfor %}</tbody></table>
+  {% if perms.core.gerer_clients %}<div class="p-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'client_enfant_creer' client.pk 'contact' %}">Ajouter un contact</a></div>{% endif %}
+{% elif onglet == 'remises' %}
+  <div class="px-3 pt-3 small text-secondary">Tarif client = prix de vente HT − remise. La remise d'une famille remplace la remise globale (pas de cumul).</div>
+  <table class="table"><thead><tr><th>Famille</th><th class="num">Remise</th><th></th></tr></thead><tbody>
+  {% for r in remises %}<tr><td>{{ r.famille|default:"Toutes familles (remise globale)" }}</td><td class="num">{{ r.taux|pct }}</td><td class="text-end">{% if perms.core.gerer_clients %}<a class="small" href="{% url 'client_enfant' client.pk 'remise' r.pk %}">Modifier</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="3" class="text-secondary">Aucune remise : prix catalogue.</td></tr>{% endfor %}</tbody></table>
+  {% if perms.core.gerer_clients %}<div class="p-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'client_enfant_creer' client.pk 'remise' %}">Ajouter une remise</a></div>{% endif %}
+{% elif onglet == 'alias' %}
+  <div class="px-3 pt-3 small text-secondary">Références propres au client : à l'import, une référence reçue est d'abord cherchée au catalogue, puis ici. Créées aussi avec la case « retenir pour ce client » lors du contrôle d'un import.</div>
+  <table class="table"><thead><tr><th>Réf. client</th><th>Désignation client</th><th>Article</th><th></th></tr></thead><tbody>
+  {% for a in alias %}<tr><td class="ref">{{ a.ref_client }}</td><td class="small">{{ a.designation_client }}</td><td><a class="ref" href="{% url 'article' a.article_id %}">{{ a.article.ref }}</a> <span class="small text-secondary">{{ a.article.designation|truncatechars:50 }}</span></td><td class="text-end">{% if perms.core.gerer_clients %}<a class="small" href="{% url 'client_enfant' client.pk 'alias' a.pk %}">Modifier</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="text-secondary">Aucune référence client.</td></tr>{% endfor %}</tbody></table>
+  {% if perms.core.gerer_clients %}<div class="p-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'client_enfant_creer' client.pk 'alias' %}">Ajouter une référence client</a></div>{% endif %}
+{% elif onglet == 'noms' %}
+  <div class="px-3 pt-3 small text-secondary">Autres noms sous lesquels ce client apparaît dans les commandes (rapprochement automatique à l'import).</div>
+  <table class="table"><thead><tr><th>Nom reçu</th><th></th></tr></thead><tbody>
+  {% for n in noms %}<tr><td>{{ n.libelle }}</td><td class="text-end">{% if perms.core.gerer_clients %}<a class="small" href="{% url 'client_enfant' client.pk 'nom' n.pk %}">Modifier</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="2" class="text-secondary">Aucun.</td></tr>{% endfor %}</tbody></table>
+  {% if perms.core.gerer_clients %}<div class="p-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'client_enfant_creer' client.pk 'nom' %}">Ajouter un nom</a></div>{% endif %}
+{% elif onglet == 'commandes' %}
+  <table class="table table-hover"><thead><tr><th>Commande</th><th>Réf. client</th><th>Date</th><th>Statut</th><th class="num">Total HT</th></tr></thead><tbody>
+  {% for c in commandes %}<tr><td><a href="{% url 'commande' c.pk %}">{{ c.numero }}</a></td><td>{{ c.ref_client }}</td><td>{{ c.date_commande|date:"d/m/Y" }}</td><td>{% badge_statut c.statut c.get_statut_display %}</td><td class="num">{{ c.total_ht|euros }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="text-secondary">Aucune commande.</td></tr>{% endfor %}</tbody></table>
+{% elif onglet == 'historique' %}
+  {% include "_historique.html" %}
+{% endif %}
+</div>
+{% endblock %}

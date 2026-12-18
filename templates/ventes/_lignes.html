@@ -1,0 +1,16 @@
+<table class="table table-sm-plus">
+  <thead><tr><th style="width:2.5rem">#</th><th>Réf.</th><th>Désignation</th><th class="num">Qté</th><th class="num">Dispo</th><th class="num">PU HT</th><th class="num">TVA</th><th class="num">Montant HT</th><th></th></tr></thead>
+  <tbody>
+    {% for ligne in lignes %}{% include "ventes/_ligne.html" %}{% empty %}<tr><td colspan="9" class="text-secondary">Aucune ligne.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "ventes/_totaux.html" %}
+{% if peut_modifier %}
+<form method="post" action="{% url 'ligne_ajouter' commande.pk %}" class="row g-2 align-items-end px-3 py-2 border-top bg-light">{% csrf_token %}
+  <input type="hidden" name="suivant" value="{{ page_courante }}#commande-{{ commande.pk }}">
+  <div class="col-md-4"><label class="form-label">Ajouter un article</label><input class="form-control form-control-sm" name="article_ref" list="liste-articles" autocomplete="off" placeholder="Référence ou désignation" required></div>
+  <div class="col-md-2"><label class="form-label">Quantité</label><input class="form-control form-control-sm" type="number" min="1" name="quantite" required></div>
+  <div class="col-md-2"><label class="form-label">PU HT (vide = tarif)</label><input class="form-control form-control-sm" name="prix_unitaire_ht" inputmode="decimal"></div>
+  <div class="col-md-2"><button class="btn btn-sm btn-outline-primary">Ajouter</button></div>
+</form>
+{% endif %}

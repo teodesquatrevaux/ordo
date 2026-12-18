@@ -1,0 +1,37 @@
+{% load erp %}
+<tr id="ligne-{{ ligne.pk }}" class="{% if ligne.a_verifier %}a-verifier{% elif ligne.motifs or ligne.stock_insuffisant %}alerte-legere{% endif %}">
+  <td class="text-secondary">{{ ligne.numero }}</td>
+  <td>
+    {% if ligne.article %}<a class="ref" href="{% url 'article' ligne.article_id %}">{{ ligne.article.ref }}</a>
+      {% if ligne.ref_recue and ligne.ref_recue|upper != ligne.article.ref|upper %}<div class="small text-secondary">reçu : <span class="ref">{{ ligne.ref_recue }}</span></div>{% endif %}
+    {% else %}<span class="ref text-danger">{{ ligne.ref_recue|default:"(vide)" }}</span>{% endif %}
+  </td>
+  <td>
+    {{ ligne.designation|truncatechars:90 }}
+    <div>{% for code, lib in ligne.motifs_bloquants %}<span class="motif motif-bloquant">{{ lib }}</span>{% endfor %}
+    {% if ligne.ecart_prix %}<span class="motif motif-alerte">Écart avec le tarif client</span>{% endif %}
+    {% if ligne.stock_insuffisant %}<span class="motif motif-alerte">Stock insuffisant</span>{% endif %}</div>
+  </td>
+  <td class="num">
+    {% if ligne.quantite is None %}<span class="text-danger">—</span>{% if ligne.donnees_import.quantite %}<div class="small text-secondary">reçu « {{ ligne.donnees_import.quantite }} »</div>{% endif %}{% else %}{{ ligne.quantite }}{% endif %}
+    {% if ligne.article and ligne.article.pack_size > 1 %}<div class="small text-secondary">par {{ ligne.article.pack_size }}</div>{% endif %}
+    {% with p=ligne.arrondi_conditionnement %}{% if p and peut_modifier and not ligne.conditionnement_accepte %}
+      <button class="btn btn-sm btn-outline-warning mt-1 py-0" hx-post="{% url 'ligne_arrondir' ligne.commande_id ligne.pk %}" hx-target="#ligne-{{ ligne.pk }}" hx-swap="outerHTML"
+              title="Arrondir au multiple supérieur">Arrondir : {{ ligne.quantite }} → {{ p.quantite }} pièces, {{ p.lots }} lot{{ p.lots|pluralize }} de {{ p.pack }}</button>
+    {% endif %}{% endwith %}
+  </td>
+  <td class="num small">{% if ligne.article %}{% with d=ligne.stock_disponible %}<span class="{% if ligne.stock_insuffisant %}text-danger fw-semibold{% endif %}">{{ d }}</span>{% endwith %}{% if ligne.qte_reservee %}<div class="text-secondary">rés. {{ ligne.qte_reservee }}</div>{% endif %}{% endif %}</td>
+  <td class="num">
+    {% if ligne.prix_unitaire_ht is None %}<span class="text-danger">—</span>{% else %}{{ ligne.prix_unitaire_ht|prix }}{% endif %}
+    {% if ligne.origine_prix == 'tarif' %}<div class="small text-secondary">tarif client</div>{% endif %}
+    {% if ligne.ecart_prix %}<div class="prix-compare">commande {{ ligne.prix_unitaire_ht|prix }} | tarif {{ ligne.prix_tarif_ht|prix }}</div>{% endif %}
+  </td>
+  <td class="num small">{{ ligne.taux_tva|pct }}</td>
+  <td class="num">{{ ligne.montant_ht|euros }}</td>
+  <td class="text-end text-nowrap">
+    {% if peut_modifier %}
+      <button class="btn btn-sm btn-outline-primary py-0" hx-get="{% url 'ligne_modifier' ligne.commande_id ligne.pk %}" hx-target="#ligne-{{ ligne.pk }}" hx-swap="outerHTML">{% if ligne.a_verifier %}Corriger{% else %}Modifier{% endif %}</button>
+      <button class="btn btn-sm btn-outline-danger py-0" hx-post="{% url 'ligne_supprimer' ligne.commande_id ligne.pk %}" hx-target="#ligne-{{ ligne.pk }}" hx-swap="delete" title="Supprimer la ligne">×</button>
+    {% endif %}
+  </td>
+</tr>

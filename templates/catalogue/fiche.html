@@ -1,0 +1,64 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}{% if article %}{{ article.ref }}{% else %}Nouvel article{% endif %}{% endblock %}
+{% block fil %}<a href="{% url 'articles' %}" class="text-secondary small">Articles</a> / <h1 class="titre-page d-inline">{% if article %}<span class="ref">{{ article.ref }}</span>{% else %}Nouvel article{% endif %}</h1>{% endblock %}
+{% block contenu %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="carte">
+      <div class="entete"><strong>Fiche article</strong>{% if article %}{% if article.actif %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Inactif</span>{% endif %}{% endif %}</div>
+      <div class="corps">
+        {% if form %}
+        <form method="post">{% csrf_token %}
+          {% include "_form_champs.html" %}
+          <div class="mt-3"><button class="btn btn-primary">Enregistrer</button></div>
+        </form>
+        {% else %}
+        <dl class="row mb-0">
+          <dt class="col-sm-3">Désignation</dt><dd class="col-sm-9">{{ article.designation }}</dd>
+          <dt class="col-sm-3">Famille</dt><dd class="col-sm-9">{{ article.famille|default:"—" }} {% if article.page %}(page {{ article.page }}){% endif %}</dd>
+          <dt class="col-sm-3">Conditionnement</dt><dd class="col-sm-9">vendu par {{ article.pack_size }} {{ article.pack_info }}</dd>
+          <dt class="col-sm-3">Prix de vente HT</dt><dd class="col-sm-9">{{ article.prix_vente_ht|euros }} (TVA {{ article.taux_tva|pct }})</dd>
+          <dt class="col-sm-3">Fournisseur</dt><dd class="col-sm-9">{{ article.fournisseur|default:"—" }} {{ article.ref_fournisseur }}</dd>
+        </dl>
+        {% endif %}
+      </div>
+    </div>
+    {% if article %}
+    <div class="carte mt-3">
+      <div class="entete"><strong>Dernières commandes</strong></div>
+      <table class="table table-sm">
+        <thead><tr><th>Commande</th><th>Date</th><th>Client</th><th class="num">Qté</th><th class="num">PU HT</th><th>Statut</th></tr></thead>
+        <tbody>{% for l in lignes %}<tr><td><a href="{% url 'commande' l.commande_id %}">{{ l.commande.numero }}</a></td><td>{{ l.commande.date_commande|date:"d/m/Y" }}</td><td>{{ l.commande.nom_client }}</td><td class="num">{{ l.quantite|default:"—" }}</td><td class="num">{{ l.prix_unitaire_ht|prix }}</td><td>{% badge_statut l.commande.statut l.commande.get_statut_display %}</td></tr>
+        {% empty %}<tr><td colspan="6" class="text-secondary">Aucune commande.</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+  {% if article %}
+  <div class="col-lg-4">
+    <div class="carte mb-3">
+      <div class="entete"><strong>Stock</strong></div>
+      <div class="corps">
+        <div class="d-flex justify-content-between"><span>Physique</span><strong>{{ article.stock.physique|default:0 }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Réservé</span><strong>{{ article.stock.reserve|default:0 }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Disponible</span><strong class="{% if article.stock.disponible <= article.seuil_alerte %}text-danger{% endif %}">{{ article.stock.disponible|default:0 }}</strong></div>
+        <div class="d-flex justify-content-between text-secondary small mt-1"><span>Seuil d'alerte</span><span>{{ article.seuil_alerte }}</span></div>
+        {% if article.marge_pct is not None %}<div class="d-flex justify-content-between text-secondary small"><span>Marge brute</span><span>{{ article.marge_pct|pct }}</span></div>{% endif %}
+      </div>
+    </div>
+    <div class="carte mb-3">
+      <div class="entete"><strong>Références clients (alias)</strong></div>
+      <ul class="list-group list-group-flush">{% for al in alias %}<li class="list-group-item small"><a href="{% url 'client' al.client_id %}?onglet=alias">{{ al.client }}</a> : <span class="ref">{{ al.ref_client }}</span></li>{% empty %}<li class="list-group-item small text-secondary">Aucune.</li>{% endfor %}</ul>
+    </div>
+    <div class="carte">
+      <div class="entete"><strong>Historique</strong>{% if perms.core.voir_audit %}<a class="small" href="{% url 'journal' %}?type=Article&objet={{ article.pk }}">Journal</a>{% endif %}</div>
+      <ul class="list-group list-group-flush">
+      {% for h in historique %}<li class="list-group-item small"><div class="text-secondary">{{ h.date|date:"d/m/Y H:i" }} · {{ h.utilisateur_libelle }} · {{ h.get_action_display }}</div>
+        {% for champ, v in h.changements.items %}{% if h.action == 'modification' %}<div>{{ champ }} : <span class="diff-avant">{{ v.0|default:"∅" }}</span> → <span class="diff-apres">{{ v.1|default:"∅" }}</span></div>{% endif %}{% endfor %}{{ h.message }}</li>
+      {% empty %}<li class="list-group-item small text-secondary">Aucune modification.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

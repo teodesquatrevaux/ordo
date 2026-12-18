@@ -1,0 +1,154 @@
+import datetime
+
+from django.contrib import messages
+from django.contrib.auth import views as auth_views
+from django.contrib.auth.decorators import login_not_required
+from django.contrib.auth.models import Group
+from django.db.models import F, Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+from rest_framework.authtoken.models import Token
+
+from catalogue.models import Article
+from core.forms import ConditionPaiementForm, ConnexionForm, SocieteForm, UtilisateurForm
+from core.models import ConditionPaiement, JournalAudit, Societe, Utilisateur
+from core.roles import permissions_droits
+from core.vues import droit, paginer
+from imports.models import LotImport
+from ventes.models import Commande
+
+
+class Connexion(auth_views.LoginView):
+    template_name = "connexion.html"
+    authentication_form = ConnexionForm
+    redirect_authenticated_user = True
+
+
+connexion = login_not_required(Connexion.as_view())
+
+
+def tableau_de_bord(request):
+    u = request.user
+    aujourd_hui = timezone.localdate()
+    debut_mois = aujourd_hui.replace(day=1)
+    ctx = {"aujourd_hui": aujourd_hui}
+    if u.has_perm("core.voir_commandes"):
+        actives = Commande.objects.exclude(statut="annulee")
+        du_jour = actives.filter(Q(date_commande=aujourd_hui) | Q(cree_le__date=aujourd_hui, lot_import__isnull=False)).select_related("client").prefetch_related("lignes")
+        brouillons = Commande.objects.filter(statut="brouillon").select_related("client").prefetch_related("lignes")
+        a_verifier = [c for c in brouillons if c.a_verifier]
+        confirmees_mois = actives.filter(confirmee_le__date__gte=debut_mois).prefetch_related("lignes")
+        ctx.update(
+            commandes_du_jour=du_jour,
+            commandes_a_verifier=a_verifier,
+            montant_confirme_mois=sum((c.totaux()["ht"] for c in confirmees_mois), 0),
+            nb_confirmees_mois=confirmees_mois.count(),
+            derniers_lots=LotImport.objects.all()[:5],
+            nb_brouillons=brouillons.count(),
+        )
+    if u.has_perm("core.voir_stock") or u.has_perm("core.voir_articles"):
+        alertes = (Article.objects.filter(actif=True).select_related("stock")
+                   .filter(stock__physique__lte=F("stock__reserve") + F("seuil_alerte")).order_by("ref"))
+        ctx["alertes_stock"] = alertes
+        ctx["nb_ruptures"] = sum(1 for a in alertes if a.stock.physique - a.stock.reserve <= 0)
+    return render(request, "tableau_de_bord.html", ctx)
+
+
+# --- Administration -------------------------------------------------------------------------------------------
+
+@droit("administrer")
+def utilisateurs(request):
+    return render(request, "administration/utilisateurs.html", {"utilisateurs": Utilisateur.objects.prefetch_related("groups")})
+
+
+@droit("administrer")
+def utilisateur_form(request, pk=None):
+    u = get_object_or_404(Utilisateur, pk=pk) if pk else None
+    form = UtilisateurForm(request.POST or None, instance=u)
+    if request.method == "POST" and form.is_valid():
+        if u and u == request.user and not form.cleaned_data["is_active"]:
+            form.add_error("is_active", "Vous ne pouvez pas désactiver votre propre compte.")
+        else:
+            form.save()
+            messages.success(request, "Utilisateur enregistré.")
+            return redirect("utilisateurs")
+    return render(request, "administration/utilisateur_form.html", {"form": form, "objet": u})
+
+
+@droit("administrer")
+def droits(request):
+    groupes = list(Group.objects.order_by("id").prefetch_related("permissions"))
+    perms = list(permissions_droits().order_by("id"))
+    if request.method == "POST":
+        for g in groupes:
+            if g.name == "Administrateur":
+                continue  # l'administrateur garde tous les droits
+            g.permissions.set([p for p in perms if request.POST.get(f"{g.id}-{p.id}")])
+        messages.success(request, "Droits enregistrés.")
+        return redirect("droits")
+    matrice = [(p, [(g, p in g.permissions.all()) for g in groupes]) for p in perms]
+    return render(request, "administration/droits.html", {"groupes": groupes, "matrice": matrice})
+
+
+@droit("administrer")
+def societe(request):
+    s = Societe.get()
+    form = SocieteForm(request.POST or None, request.FILES or None, instance=s)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Paramètres de la société enregistrés.")
+        return redirect("societe")
+    return render(request, "administration/societe.html", {"form": form})
+
+
+@droit("administrer")
+def conditions(request, pk=None):
+    obj = get_object_or_404(ConditionPaiement, pk=pk) if pk else None
+    form = ConditionPaiementForm(request.POST or None, instance=obj)
+    if request.method == "POST" and form.is_valid():
+        c = form.save()
+        if c.par_defaut:
+            ConditionPaiement.objects.exclude(pk=c.pk).update(par_defaut=False)
+        messages.success(request, "Condition de paiement enregistrée.")
+        return redirect("conditions")
+    return render(request, "administration/conditions.html", {"form": form, "objet": obj, "conditions": ConditionPaiement.objects.all()})
+
+
+@droit("administrer")
+def jetons_api(request):
+    if request.method == "POST":
+        u = get_object_or_404(Utilisateur, pk=request.POST.get("utilisateur"))
+        Token.objects.filter(user=u).delete()
+        if request.POST.get("action") == "creer":
+            t = Token.objects.create(user=u)
+            messages.success(request, f"Nouveau jeton pour {u.email} : {t.key} (copiez-le maintenant).")
+        else:
+            messages.success(request, f"Jeton de {u.email} révoqué.")
+        return redirect("jetons_api")
+    return render(request, "administration/jetons.html", {
+        "jetons": Token.objects.select_related("user"),
+        "utilisateurs": Utilisateur.objects.filter(is_active=True, groups__permissions__codename="importer_ordo").distinct(),
+    })
+
+
+@droit("voir_audit", "administrer")
+def journal(request):
+    qs = JournalAudit.objects.select_related("utilisateur")
+    f = request.GET
+    if f.get("type"):
+        qs = qs.filter(Q(objet_type=f["type"]) | Q(parent_type=f["type"]))
+    if f.get("objet"):
+        qs = qs.filter(Q(objet_id=f["objet"], objet_type=f.get("type", "")) | Q(parent_id=f["objet"], parent_type=f.get("type", "")))
+    if f.get("utilisateur"):
+        qs = qs.filter(utilisateur_id=f["utilisateur"])
+    if f.get("q"):
+        qs = qs.filter(Q(objet_libelle__icontains=f["q"]) | Q(message__icontains=f["q"]))
+    if f.get("du"):
+        qs = qs.filter(date__date__gte=f["du"])
+    if f.get("au"):
+        qs = qs.filter(date__date__lte=f["au"])
+    types = JournalAudit.objects.order_by().values_list("objet_type", flat=True).distinct()
+    return render(request, "administration/journal.html", {
+        "page": paginer(request, qs, 100), "types": sorted(types), "utilisateurs": Utilisateur.objects.all(),
+    })

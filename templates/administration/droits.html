@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titre %}Droits par rôle{% endblock %}
+{% block fil %}<h1 class="titre-page">Droits par rôle</h1>{% endblock %}
+{% block contenu %}
+<form method="post">{% csrf_token %}
+<div class="carte">
+  <div class="entete"><span class="small text-secondary">Cochez les droits de chaque rôle. L'administrateur garde tous les droits.</span><button class="btn btn-sm btn-primary">Enregistrer</button></div>
+  <table class="table table-hover">
+    <thead><tr><th>Droit</th>{% for g in groupes %}<th class="text-center">{{ g.name }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for p, cases in matrice %}<tr><td>{{ p.name }}</td>
+      {% for g, coche in cases %}<td class="text-center"><input class="form-check-input" type="checkbox" name="{{ g.id }}-{{ p.id }}" value="1" {% if coche %}checked{% endif %} {% if g.name == 'Administrateur' %}disabled{% endif %}></td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+</div>
+</form>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Articles{% endblock %}
+{% block fil %}<h1 class="titre-page">Articles</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete">
+    <form class="d-flex gap-2 flex-wrap" method="get">
+      <input class="form-control form-control-sm" style="width:220px" name="q" value="{{ request.GET.q }}" placeholder="Référence, désignation…">
+      <select class="form-select form-select-sm" style="width:220px" name="famille"><option value="">Toutes familles</option>{% for f in familles %}<option value="{{ f.pk }}" {% if request.GET.famille == f.pk|stringformat:'s' %}selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+      <select class="form-select form-select-sm" style="width:200px" name="fournisseur"><option value="">Tous fournisseurs</option>{% for f in fournisseurs %}<option value="{{ f.pk }}" {% if request.GET.fournisseur == f.pk|stringformat:'s' %}selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+      <select class="form-select form-select-sm" style="width:130px" name="statut"><option value="actifs" {% if statut == 'actifs' %}selected{% endif %}>Actifs</option><option value="inactifs" {% if statut == 'inactifs' %}selected{% endif %}>Inactifs</option><option value="tous" {% if statut == 'tous' %}selected{% endif %}>Tous</option></select>
+      <div class="form-check align-self-center"><input class="form-check-input" type="checkbox" name="sans_prix" value="1" id="sp" {% if request.GET.sans_prix %}checked{% endif %}><label class="form-check-label small" for="sp">Prix à compléter</label></div>
+      <button class="btn btn-sm btn-outline-primary">Filtrer</button>
+    </form>
+    <div class="d-flex gap-2">
+      {% if perms.core.importer_catalogue %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'import_catalogue' %}">Importer le catalogue CSV</a>{% endif %}
+      {% if perms.core.gerer_articles %}<a class="btn btn-sm btn-primary" href="{% url 'article_creer' %}">Nouvel article</a>{% endif %}
+    </div>
+  </div>
+  <table class="table table-hover table-sm-plus">
+    <thead><tr>
+      <th><a class="lien-discret" href="{% url_tri 'ref' %}">Référence</a></th><th><a class="lien-discret" href="{% url_tri 'designation' %}">Désignation</a></th>
+      <th><a class="lien-discret" href="{% url_tri 'famille__libelle' %}">Famille</a></th><th class="num">Vendu par</th>
+      <th class="num">Achat HT</th><th class="num"><a class="lien-discret" href="{% url_tri 'prix_vente_ht' %}">Vente HT</a></th><th class="num">TVA</th>
+      <th class="num"><a class="lien-discret" href="{% url_tri 'stock__physique' %}">Stock</a></th><th class="num">Dispo</th><th>Statut</th></tr></thead>
+    <tbody>
+    {% for a in page %}
+      <tr>
+        <td><a class="ref" href="{% url 'article' a.pk %}">{{ a.ref }}</a></td>
+        <td>{{ a.designation|truncatechars:80 }}</td>
+        <td class="small">{{ a.famille|default:"—" }}</td>
+        <td class="num">{% if a.pack_size > 1 %}<span class="badge text-bg-light border">{{ a.pack_size }}</span>{% else %}1{% endif %}</td>
+        <td class="num text-secondary">{{ a.prix_achat_ht|montant }}</td>
+        <td class="num">{% if a.prix_vente_ht is None %}<span class="motif motif-bloquant">à compléter</span>{% else %}{{ a.prix_vente_ht|montant }}{% endif %}</td>
+        <td class="num small">{{ a.taux_tva|pct }}</td>
+        <td class="num">{{ a.stock.physique|default:0 }}</td>
+        <td class="num {% if a.stock.disponible <= a.seuil_alerte %}text-danger{% endif %}">{{ a.stock.disponible|default:0 }}</td>
+        <td>{% if a.actif %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Inactif</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="10" class="text-secondary">Aucun article.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% include "_pagination.html" %}
+</div>
+{% endblock %}

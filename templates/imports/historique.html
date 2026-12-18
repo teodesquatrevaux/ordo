@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Historique des imports{% endblock %}
+{% block fil %}<h1 class="titre-page">Historique des imports Ordo</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete"><form class="d-flex gap-2" method="get">
+    <select class="form-select form-select-sm" name="statut" style="width:200px"><option value="">Tous statuts</option>{% for v, l in statuts %}<option value="{{ v }}" {% if request.GET.statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <select class="form-select form-select-sm" name="source" style="width:140px"><option value="">Toutes sources</option><option value="ecran" {% if request.GET.source == 'ecran' %}selected{% endif %}>Écran</option><option value="api" {% if request.GET.source == 'api' %}selected{% endif %}>API</option></select>
+    <button class="btn btn-sm btn-outline-primary">Filtrer</button></form></div>
+  <table class="table table-hover">
+    <thead><tr><th>Lot</th><th>Date</th><th>Fichier</th><th>Source</th><th>Par</th><th class="num">Commandes</th><th class="num">Lignes</th><th class="num">À vérifier</th><th class="num">Clients inconnus</th><th class="num">Doublons</th><th class="num">Durée</th><th>Statut</th></tr></thead>
+    <tbody>{% for l in page %}<tr>
+      <td><a href="{% url 'lot' l.pk %}">{{ l.numero }}</a></td><td class="text-nowrap">{{ l.date|date:"d/m/Y H:i" }}</td><td class="small">{{ l.nom_fichier }}</td><td>{{ l.get_source_display }}</td><td class="small">{{ l.utilisateur|default:"—" }}</td>
+      <td class="num">{{ l.nb_commandes }}</td><td class="num">{{ l.nb_lignes }}</td><td class="num">{{ l.nb_a_verifier }}</td><td class="num">{{ l.nb_clients_inconnus }}</td><td class="num">{{ l.nb_doublons }}</td><td class="num small">{{ l.duree_ms }} ms</td><td>{% badge_statut l.statut l.get_statut_display %}</td></tr>
+    {% empty %}<tr><td colspan="12" class="text-secondary">Aucun import.</td></tr>{% endfor %}</tbody>
+  </table>
+  {% include "_pagination.html" %}
+</div>
+{% endblock %}

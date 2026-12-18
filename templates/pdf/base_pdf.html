@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 16mm 14mm 22mm 14mm;
+    @bottom-center { content: "{{ societe.raison_sociale }} — {{ societe.forme_juridique }}{% if societe.capital %} au capital de {{ societe.capital }}{% endif %} — SIRET {{ societe.siret }} — {{ societe.rcs }} — TVA {{ societe.tva_intra }}"; font-size: 7pt; color: #666; }
+    @bottom-right { content: "Page " counter(page) "/" counter(pages); font-size: 7pt; color: #666; } }
+  body { font-family: "DejaVu Sans", sans-serif; font-size: 9pt; color: #222; }
+  .entete { display: flex; justify-content: space-between; align-items: flex-start; }
+  .emetteur { width: 50%; }
+  .emetteur .nom { font-size: 13pt; font-weight: bold; color: #14304f; }
+  .emetteur img { max-height: 18mm; max-width: 60mm; margin-bottom: 2mm; }
+  .titre-doc { text-align: right; }
+  .titre-doc h1 { font-size: 15pt; margin: 0 0 2mm; color: #14304f; }
+  .bloc-adresses { display: flex; justify-content: space-between; margin: 8mm 0 6mm; }
+  .adresse { width: 46%; border: 0.3mm solid #bbb; padding: 3mm; border-radius: 1mm; }
+  .adresse .lib { font-size: 7.5pt; color: #666; text-transform: uppercase; margin-bottom: 1mm; }
+  table.infos { width: 100%; border-collapse: collapse; margin-bottom: 5mm; }
+  table.infos td { padding: 1.5mm 2mm; background: #f2f5f8; font-size: 8.5pt; }
+  table.lignes { width: 100%; border-collapse: collapse; }
+  table.lignes th { background: #14304f; color: #fff; font-size: 7.5pt; text-transform: uppercase; padding: 2mm; text-align: left; }
+  table.lignes td { padding: 1.8mm 2mm; border-bottom: 0.2mm solid #ddd; vertical-align: top; }
+  .num { text-align: right; white-space: nowrap; }
+  table.totaux { width: 45%; margin-left: auto; margin-top: 4mm; border-collapse: collapse; }
+  table.totaux td { padding: 1.5mm 2mm; }
+  table.totaux tr.ttc td { font-weight: bold; font-size: 10.5pt; border-top: 0.4mm solid #14304f; }
+  .mentions { margin-top: 8mm; font-size: 7.5pt; color: #444; }
+  .projet { position: fixed; top: 110mm; left: 25mm; font-size: 70pt; color: rgba(200,0,0,.10); transform: rotate(-30deg); }
+</style></head>
+<body>{% block corps %}{% endblock %}</body></html>

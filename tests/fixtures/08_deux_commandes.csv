@@ -1,0 +1,8 @@
+﻿numero_commande_client;client;date_commande;date_livraison;ligne;reference;designation;quantite;prix_unitaire_ht
+DEL-4471;Usine Delmas (fictif);2026-12-17;2026-12-24;1;469151;Pied à coulisse digital avec molette 150 mm;2;33,4700
+DEL-4471;Usine Delmas (fictif);2026-12-17;2026-12-24;2;SR44W;Piles SR44;10;0,9200
+DEL-4471;Usine Delmas (fictif);2026-12-17;2026-12-24;3;T13004;Equerre de précision 150 x 100;3;26,0000
+F-2210;Menuiserie Bonnet (fictif);2026-12-17;;1;K70013;Crayon de charpentier;12;0,8500
+F-2210;Menuiserie Bonnet (fictif);2026-12-17;;2;C17715;Mesure G LOCK 5 m;2;12,4000
+F-2210;Menuiserie Bonnet (fictif);2026-12-17;;3;1744;Pied à coulisse à blocage instantané;1;39,9000
+;;;;;;;;

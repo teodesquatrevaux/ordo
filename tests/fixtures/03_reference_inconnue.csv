@@ -1,0 +1,5 @@
+﻿numero_commande_client;client;date_commande;date_livraison;ligne;reference;designation;quantite;prix_unitaire_ht
+PI-2026-311;Petit Industrie (fictif);2026-12-15;;1;15405SS;Pied à coulisse 200 x 45;2;29,5000
+PI-2026-311;Petit Industrie (fictif);2026-12-15;;2;99999;Article inconnu;1;10,0000
+PI-2026-311;Petit Industrie (fictif);2026-12-15;;3;FK21200;Pied à coulisse PRO 200 mm;4;62,0000
+PI-2026-311;Petit Industrie (fictif);2026-12-15;;4;46920O;Pied à coulisse digital 200;1;36,5000

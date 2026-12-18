@@ -1,0 +1,67 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titre %}Ordo ERP{% endblock %} · {{ societe.raison_sociale|default:"Ordo ERP" }}</title>
+<link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/erp.css' %}">
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+{% with u=request.user url=request.resolver_match.url_name %}
+<nav class="sidebar">
+  <a class="marque" href="{% url 'tableau_de_bord' %}">Ordo ERP<small>{{ societe.raison_sociale|default:"" }}</small></a>
+  <a class="lien {% if url == 'tableau_de_bord' %}actif{% endif %}" href="{% url 'tableau_de_bord' %}">Tableau de bord</a>
+  {% if perms.core.voir_commandes or perms.core.importer_ordo %}
+  <div class="titre">Ventes</div>
+  {% if perms.core.voir_commandes %}<a class="lien {% if url == 'commandes' or url == 'commande' or url == 'commande_creer' %}actif{% endif %}" href="{% url 'commandes' %}">Commandes clients</a>{% endif %}
+  {% if perms.core.importer_ordo %}<a class="lien {% if url == 'imports' or url == 'lot' %}actif{% endif %}" href="{% url 'imports' %}">Import Ordo</a>
+  <a class="lien {% if url == 'imports_historique' %}actif{% endif %}" href="{% url 'imports_historique' %}">Historique des imports</a>{% endif %}
+  {% endif %}
+  {% if perms.core.voir_articles or perms.core.voir_clients %}
+  <div class="titre">Référentiel</div>
+  {% if perms.core.voir_articles %}<a class="lien {% if url == 'articles' or url == 'article' or url == 'article_creer' or url == 'import_catalogue' or url == 'import_catalogue_apercu' %}actif{% endif %}" href="{% url 'articles' %}">Articles</a>
+  <a class="lien {% if url == 'familles' or url == 'famille' %}actif{% endif %}" href="{% url 'familles' %}">Familles</a>{% endif %}
+  {% if perms.core.voir_clients %}<a class="lien {% if url == 'clients' or url == 'client' or url == 'client_creer' or url == 'client_enfant' or url == 'client_enfant_creer' %}actif{% endif %}" href="{% url 'clients' %}">Clients</a>{% endif %}
+  {% if perms.core.voir_articles or perms.core.voir_achats %}<a class="lien {% if url == 'fournisseurs' or url == 'fournisseur' or url == 'fournisseur_creer' %}actif{% endif %}" href="{% url 'fournisseurs' %}">Fournisseurs</a>{% endif %}
+  {% endif %}
+  {% if perms.core.administrer or perms.core.voir_audit %}
+  <div class="titre">Administration</div>
+  {% if perms.core.administrer %}
+  <a class="lien {% if url == 'utilisateurs' or url == 'utilisateur' or url == 'utilisateur_creer' %}actif{% endif %}" href="{% url 'utilisateurs' %}">Utilisateurs</a>
+  <a class="lien {% if url == 'droits' %}actif{% endif %}" href="{% url 'droits' %}">Droits par rôle</a>
+  <a class="lien {% if url == 'societe' %}actif{% endif %}" href="{% url 'societe' %}">Société</a>
+  <a class="lien {% if url == 'conditions' or url == 'condition' %}actif{% endif %}" href="{% url 'conditions' %}">Conditions de paiement</a>
+  <a class="lien {% if url == 'jetons_api' %}actif{% endif %}" href="{% url 'jetons_api' %}">Jetons API</a>
+  {% endif %}
+  <a class="lien {% if url == 'journal' %}actif{% endif %}" href="{% url 'journal' %}">Journal d'audit</a>
+  {% endif %}
+</nav>
+<div class="contenu">
+  <div class="barre">
+    <div>{% block fil %}{% endblock %}</div>
+    <div class="d-flex align-items-center gap-3">
+      <span class="text-secondary">{{ u.nom|default:u.email }} · <span class="badge text-bg-light border">{{ u.role }}</span></span>
+      <form method="post" action="{% url 'logout' %}" class="m-0">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Déconnexion</button></form>
+    </div>
+  </div>
+  <div class="page">
+    {% if messages %}
+    <div class="mb-3">
+      {% for m in messages %}
+      <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags|default:'info' }}{% endif %} alert-dismissible fade show py-2 mb-2" role="alert">
+        {{ m }}<button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Fermer"></button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% block contenu %}{% endblock %}
+  </div>
+</div>
+{% endwith %}
+{% if articles %}<datalist id="liste-articles">{% for a in articles %}<option value="{{ a.ref }} — {{ a.designation|truncatechars:70 }}">{% endfor %}</datalist>{% endif %}
+<script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'vendor/htmx.min.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block titre %}Fournisseur{% endblock %}
+{% block fil %}<a href="{% url 'fournisseurs' %}" class="text-secondary small">Fournisseurs</a> / <h1 class="titre-page d-inline">{{ objet|default:"Nouveau fournisseur" }}</h1>{% endblock %}
+{% block contenu %}
+<div class="carte"><div class="corps"><form method="post">{% csrf_token %}{% include "_form_champs.html" %}<button class="btn btn-primary mt-3">Enregistrer</button></form></div></div>
+{% endblock %}

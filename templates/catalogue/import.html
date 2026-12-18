@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titre %}Import du catalogue{% endblock %}
+{% block fil %}<a href="{% url 'articles' %}" class="text-secondary small">Articles</a> / <h1 class="titre-page d-inline">Import du catalogue CSV</h1>{% endblock %}
+{% block contenu %}
+<div class="row g-3">
+<div class="col-lg-6">
+<div class="carte"><div class="corps">
+  <p>Colonnes attendues (séparateur virgule ou point-virgule, UTF-8) :</p>
+  <pre class="bg-light p-2 rounded small mb-3">{{ colonnes }}</pre>
+  <ul class="small text-secondary">
+    <li>Une référence existante est mise à jour (désignation, famille, page, conditionnement), une nouvelle est créée.</li>
+    <li>Les familles inconnues sont créées automatiquement.</li>
+    <li>Les prix, la TVA, le fournisseur et le statut ne sont jamais modifiés par cet import.</li>
+    <li>Un aperçu s'affiche avant toute modification.</li>
+  </ul>
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    {{ form.fichier }}{% for e in form.fichier.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+    <button class="btn btn-primary mt-3">Voir l'aperçu</button>
+  </form>
+</div></div>
+</div>
+<div class="col-lg-6">
+<div class="carte"><div class="entete"><strong>Derniers imports</strong></div>
+<table class="table table-sm"><thead><tr><th>Date</th><th>Fichier</th><th>Par</th><th>Résultat</th></tr></thead><tbody>
+{% for i in historique %}<tr><td>{{ i.date|date:"d/m/Y H:i" }}</td><td>{{ i.nom_fichier }}</td><td class="small">{{ i.utilisateur|default:"—" }}</td><td class="small">{{ i.get_statut_display }} · {{ i.nb_crees }} créé(s), {{ i.nb_modifies }} modifié(s)</td></tr>
+{% empty %}<tr><td colspan="4" class="text-secondary">Aucun.</td></tr>{% endfor %}
+</tbody></table></div>
+</div>
+</div>
+{% endblock %}

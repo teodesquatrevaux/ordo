@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titre %}Nouveau client{% endblock %}
+{% block fil %}<a href="{% url 'clients' %}" class="text-secondary small">Clients</a> / <h1 class="titre-page d-inline">Nouveau client</h1>{% endblock %}
+{% block contenu %}
+<div class="carte"><div class="corps">
+{% if request.GET.commande %}<div class="alert alert-info py-2">Création depuis un import : le client sera rattaché à la commande à l'enregistrement.</div>{% endif %}
+<form method="post">{% csrf_token %}
+  {% include "_form_champs.html" %}
+  <input type="hidden" name="suivant" value="{{ suivant }}">
+  <input type="hidden" name="rattacher_commande" value="{{ request.GET.commande|default:'' }}">
+  <div class="mt-3"><button class="btn btn-primary">Créer le client</button> {% if suivant %}<a class="btn btn-link" href="{{ suivant }}">Annuler</a>{% endif %}</div>
+</form>
+</div></div>
+{% endblock %}

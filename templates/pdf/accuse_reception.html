@@ -1,0 +1,46 @@
+{% extends "pdf/base_pdf.html" %}{% load erp %}
+{% block corps %}
+{% if projet %}<div class="projet">PROJET</div>{% endif %}
+<div class="entete">
+  <div class="emetteur">
+    {% if societe.logo %}<img src="file://{{ societe.logo.path }}" alt="">{% endif %}
+    <div class="nom">{{ societe.raison_sociale }}</div>
+    <div>{{ societe.adresse }}<br>{{ societe.code_postal }} {{ societe.ville }}</div>
+    <div>{% if societe.telephone %}Tél. {{ societe.telephone }}{% endif %}{% if societe.email %} · {{ societe.email }}{% endif %}</div>
+  </div>
+  <div class="titre-doc">
+    <h1>Accusé de réception<br>de commande</h1>
+    <div><strong>N° {{ commande.numero }}</strong></div>
+    <div>Édité le {% now "d/m/Y" %}</div>
+  </div>
+</div>
+<div class="bloc-adresses">
+  <div class="adresse"><div class="lib">Adresse de livraison</div><strong>{{ commande.client.raison_sociale }}</strong><br>{% if commande.adresse_livraison %}{% for x in commande.adresse_livraison.lignes %}{{ x }}<br>{% endfor %}{% endif %}</div>
+  <div class="adresse"><div class="lib">Client — facturation</div><strong>{{ commande.client.raison_sociale }}</strong><br>{% if commande.adresse_facturation %}{% for x in commande.adresse_facturation.lignes %}{{ x }}<br>{% endfor %}{% endif %}
+    <div style="margin-top:1.5mm;font-size:8pt">Code client {{ commande.client.code }}{% if commande.client.tva_intra %} · TVA {{ commande.client.tva_intra }}{% endif %}</div></div>
+</div>
+<table class="infos"><tr>
+  <td>Votre commande : <strong>{{ commande.ref_client|default:"—" }}</strong></td>
+  <td>du <strong>{{ commande.date_commande|date:"d/m/Y" }}</strong></td>
+  <td>Livraison souhaitée : <strong>{{ commande.date_livraison|date:"d/m/Y"|default:"dès que possible" }}</strong></td>
+  <td>Paiement : <strong>{{ commande.client.condition_paiement|default:"—" }}</strong></td>
+</tr></table>
+<p>Nous accusons réception de votre commande et vous en remercions. Elle sera traitée aux conditions suivantes :</p>
+<table class="lignes">
+  <thead><tr><th>Référence</th><th>Désignation</th><th class="num">Qté</th><th class="num">PU HT</th><th class="num">TVA</th><th class="num">Montant HT</th></tr></thead>
+  <tbody>{% for l in lignes %}<tr>
+    <td>{{ l.article.ref|default:l.ref_recue }}</td><td>{{ l.designation }}{% if l.article.pack_size > 1 %}<br><span style="font-size:7.5pt;color:#666">Conditionnement : par {{ l.article.pack_size }}</span>{% endif %}</td>
+    <td class="num">{{ l.quantite|default:"" }}</td><td class="num">{{ l.prix_unitaire_ht|prix }}</td><td class="num">{{ l.taux_tva|pct }}</td><td class="num">{{ l.montant_ht|euros }}</td></tr>{% endfor %}</tbody>
+</table>
+<table class="totaux">
+  <tr><td>Total HT</td><td class="num">{{ totaux.ht|euros }}</td></tr>
+  {% for d in totaux.details_tva %}<tr><td>TVA {{ d.taux|pct }} sur {{ d.base|euros }}</td><td class="num">{{ d.tva|euros }}</td></tr>{% endfor %}
+  <tr class="ttc"><td>Total TTC</td><td class="num">{{ totaux.ttc|euros }}</td></tr>
+</table>
+<div class="mentions">
+  <p>Les quantités sont exprimées en unités de vente (pièces). Les délais sont donnés à titre indicatif ; un reliquat éventuel sera livré dès réception.
+  Merci de nous signaler toute différence avec votre commande sous 48 heures.</p>
+  <p>{{ societe.mentions_penalites }}</p>
+  {% if societe.pied_de_page %}<p>{{ societe.pied_de_page }}</p>{% endif %}
+</div>
+{% endblock %}
