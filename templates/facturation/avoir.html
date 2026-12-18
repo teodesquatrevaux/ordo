@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Avoir sur {{ f }}{% endblock %}
+{% block fil %}<a href="{% url 'facture' f.pk %}" class="text-secondary small">{{ f }}</a> / <h1 class="titre-page d-inline">Créer un avoir</h1>{% endblock %}
+{% block contenu %}
+<form method="post">{% csrf_token %}
+<div class="carte mb-3">
+  <div class="entete"><span>Facture <strong>{{ f }}</strong> du {{ f.date_facture|date:"d/m/Y" }} · {{ f.nom_client }} · {{ f.total_ttc|euros }} TTC{% if f.total_avoirs_ttc %} · avoirs déjà émis : {{ f.total_avoirs_ttc|euros }}{% endif %}</span></div>
+  <table class="table table-sm-plus"><thead><tr><th>Réf.</th><th>Désignation</th><th class="num">Facturé</th><th class="num">Déjà crédité</th><th class="num">PU HT</th><th class="num" style="width:9rem">Qté à créditer</th></tr></thead><tbody>
+  {% for l in lignes %}<tr><td class="ref">{{ l.ref }}</td><td>{{ l.designation|truncatechars:70 }}</td><td class="num">{{ l.quantite }}</td><td class="num">{{ l.quantite_deja_creditee }}</td><td class="num">{{ l.prix_unitaire_ht|prix }}</td>
+    <td class="num"><input class="form-control form-control-sm text-end ms-auto" style="max-width:6rem" type="number" min="0" max="{{ l.quantite_creditable }}" name="q-{{ l.pk }}" value="0" {% if not l.quantite_creditable %}disabled{% endif %}></td></tr>{% endfor %}</tbody></table>
+  <div class="p-3 border-top">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-5"><label class="form-label">ou / et geste commercial (montant HT)</label><input class="form-control form-control-sm" name="geste_designation" placeholder="Désignation (ex. remise exceptionnelle)"></div>
+      <div class="col-md-2"><label class="form-label">Montant HT</label><input class="form-control form-control-sm" name="geste_montant" inputmode="decimal"></div>
+      <div class="col-md-2"><label class="form-label">TVA</label><select class="form-select form-select-sm" name="geste_tva">{% for v, l in taux_tva %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="row g-2 mt-2">
+      <div class="col-md-8"><label class="form-label">Motif (obligatoire, imprimé sur l'avoir)</label><input class="form-control form-control-sm" name="motif" required placeholder="ex. retour de 2 pièces non conformes"></div>
+      <div class="col-md-4 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="remise_en_stock" value="1" id="rs"><label class="form-check-label small" for="rs">Marchandise retournée : remettre les quantités en stock à la validation</label></div></div>
+    </div>
+    <button class="btn btn-warning mt-3">Créer l'avoir (brouillon)</button>
+  </div>
+</div>
+</form>
+{% endblock %}

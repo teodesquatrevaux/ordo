@@ -5,6 +5,7 @@ from django.views.static import serve
 
 from catalogue import views as catalogue
 from expeditions import views as expeditions
+from facturation import views as facturation
 from stock import views as stock
 from core import views as core
 from imports import views as imports
@@ -61,6 +62,18 @@ urlpatterns = [
     path("expeditions/bl/<int:pk>/pdf/", expeditions.pdf, name="bl_pdf"),
     path("expeditions/commandes/<int:commande_pk>/bl/", expeditions.creer, name="bl_creer"),
     path("commandes/<int:commande_pk>/solder/", expeditions.solder, name="commande_solder"),
+
+    # Facturation
+    path("facturation/a-facturer/", facturation.a_facturer, name="a_facturer"),
+    path("facturation/creer/", facturation.creer, name="facture_creer"),
+    path("facturation/", facturation.liste, name="factures"),
+    path("facturation/<int:pk>/", facturation.fiche, name="facture"),
+    path("facturation/<int:pk>/pdf/", facturation.pdf, name="facture_pdf"),
+    path("facturation/<int:pk>/avoir/", facturation.avoir, name="facture_avoir"),
+    path("facturation/impayes/", facturation.impayes, name="impayes"),
+    path("facturation/reglements/", facturation.reglements, name="reglements"),
+    path("facturation/export/", facturation.export, name="export_comptable"),
+    path("facturation/export/<int:pk>/", facturation.export_fichier, name="export_fichier"),
 
     # Import Ordo
     path("imports/", imports.accueil, name="imports"),

@@ -123,6 +123,15 @@ class Societe(models.Model):
         ),
     )
     pied_de_page = models.CharField("pied de page des documents", max_length=300, blank=True)
+    # Comptabilité (export CSV)
+    journal_ventes = models.CharField("code journal des ventes", max_length=5, default="VT")
+    journal_banque = models.CharField("code journal de banque", max_length=5, default="BQ")
+    compte_clients = models.CharField("compte collectif clients", max_length=10, default="411000")
+    compte_ventes = models.CharField("compte de ventes de marchandises", max_length=10, default="707000")
+    compte_tva_20 = models.CharField("compte TVA collectée 20 %", max_length=10, default="445712")
+    compte_tva_10 = models.CharField("compte TVA collectée 10 %", max_length=10, default="445711")
+    compte_tva_55 = models.CharField("compte TVA collectée 5,5 %", max_length=10, default="445715")
+    compte_banque = models.CharField("compte de banque", max_length=10, default="512000")
 
     class Meta:
         verbose_name = "société"

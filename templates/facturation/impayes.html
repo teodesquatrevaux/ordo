@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Impayés{% endblock %}
+{% block fil %}<h1 class="titre-page">Impayés et échéancier</h1>{% endblock %}
+{% block contenu %}
+<div class="row g-3 mb-3">
+  {% for lib, m in tranches.items %}<div class="col-md-3"><div class="carte kpi" {% if lib != 'non échu' and m %}style="border-color:#dc3545"{% endif %}><div class="valeur {% if lib != 'non échu' and m %}text-danger{% endif %}">{{ m|euros }}</div><div class="libelle">{% if lib == 'non échu' %}Non échu{% else %}Échu depuis {{ lib }}{% endif %}</div></div></div>{% endfor %}
+</div>
+<div class="row g-3">
+<div class="col-lg-4"><div class="carte"><div class="entete"><strong>Par client</strong><span class="small">Solde dû : {{ total|euros }}</span></div>
+  <table class="table table-sm"><thead><tr><th>Client</th><th class="num">Dû</th><th class="num">Échu</th><th class="num">Retard max</th></tr></thead><tbody>
+  {% for d in clients %}<tr><td><a href="{% url 'factures' %}?client={{ d.client.pk }}&statut=emise">{{ d.client }}</a></td><td class="num">{{ d.du|euros }}</td><td class="num {% if d.echu %}text-danger{% endif %}">{{ d.echu|euros }}</td><td class="num">{% if d.max_retard %}{{ d.max_retard }} j{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="text-secondary">Aucun impayé.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="col-lg-8"><div class="carte"><div class="entete"><strong>Documents non réglés</strong><a class="small" href="?{% if not request.GET.retard %}retard=1{% endif %}">{% if request.GET.retard %}Tout afficher{% else %}En retard seulement{% endif %}</a></div>
+  <table class="table table-sm table-hover"><thead><tr><th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Retard</th><th class="num">TTC</th></tr></thead><tbody>
+  {% for f in factures %}<tr class="{% if f.en_retard and not f.est_avoir %}table-danger{% endif %}"><td><a href="{% url 'facture' f.pk %}">{{ f }}</a></td><td>{{ f.nom_client }}</td><td>{{ f.date_facture|date:"d/m/Y" }}</td><td>{{ f.date_echeance|date:"d/m/Y" }}</td>
+    <td class="num">{% if f.en_retard and not f.est_avoir %}{{ f.jours_retard }} j{% endif %}</td><td class="num">{% if f.est_avoir %}−{% endif %}{{ f.total_ttc|euros }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="text-secondary">Aucun document non réglé.</td></tr>{% endfor %}</tbody></table>
+  <div class="px-3 py-2 small text-secondary border-top">Pénalités de retard exigibles de plein droit (taux BCE + 10 points) et indemnité forfaitaire de 40 € par facture : elles figurent sur les factures ; leur facturation reste à l'appréciation de la direction.</div>
+</div></div>
+</div>
+{% endblock %}

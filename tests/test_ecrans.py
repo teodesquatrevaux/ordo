@@ -3,6 +3,7 @@ import time
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from catalogue.models import Article
 from core.demo import JETON_API_DEMO
@@ -19,6 +20,7 @@ def demo_complete(base):
     adv = Utilisateur.objects.get(email="adv@demo.test")
     with contexte_audit(utilisateur=adv):
         base.creer_commandes(adv)
+    base.creer_facturation()
     return base
 
 
@@ -34,6 +36,8 @@ def pages():
     a = Article.objects.first()
     from expeditions.models import BonLivraison
     bl = BonLivraison.objects.first()
+    from facturation.models import Facture
+    fa = Facture.objects.filter(type="facture").exclude(statut="brouillon").first()
     return {
         "/": "tous", "/commandes/": "voir_commandes", f"/commandes/{cmd.pk}/": "voir_commandes", "/commandes/nouvelle/": "gerer_commandes",
         f"/commandes/{cmd.pk}/ar.pdf": "voir_commandes",
@@ -49,6 +53,9 @@ def pages():
         "/expeditions/bl/": "gerer_expeditions|voir_commandes", f"/expeditions/bl/{bl.pk}/": "gerer_expeditions|voir_commandes",
         f"/expeditions/bl/{bl.pk}/pdf/": "gerer_expeditions|voir_commandes",
         "/api/": "importer_ordo|administrer",
+        "/facturation/a-facturer/": "voir_factures", "/facturation/": "voir_factures", f"/facturation/{fa.pk}/": "voir_factures",
+        f"/facturation/{fa.pk}/pdf/": "voir_factures", f"/facturation/{fa.pk}/avoir/": "gerer_factures",
+        "/facturation/impayes/": "voir_factures", "/facturation/reglements/": "voir_factures", "/facturation/export/": "gerer_factures",
         "/administration/utilisateurs/": "administrer", "/administration/droits/": "administrer", "/administration/societe/": "administrer",
         "/administration/conditions/": "administrer", "/administration/jetons-api/": "administrer", "/journal/": "voir_audit",
     }
@@ -310,3 +317,35 @@ def test_retards_sur_le_tableau_de_bord_adv(client, demo_complete):
     en_retard = [c for c in Commande.objects.filter(statut__in=["confirmee", "partiellement_expediee", "en_preparation"])
                  if c.date_livraison and c.reste_a_livrer]
     assert en_retard and en_retard[0].numero in page
+
+
+
+def test_parcours_facturation_ecran(client, demo_complete):
+    """Compta : facturer le BL restant, valider, PDF, régler ; export CSV ; ADV en lecture seule."""
+    from facturation.models import Facture
+    from facturation.services import lignes_bl_a_facturer
+    lbl = lignes_bl_a_facturer().first()
+    assert lbl is not None  # la livraison partielle de démo reste à facturer
+    connecter(client, "adv@demo.test")
+    assert client.post("/facturation/creer/", {"client": lbl.bl.commande.client_id, "bl": lbl.bl_id}).status_code == 403
+    client.logout()
+    connecter(client, "compta@demo.test")
+    assert lbl.bl.numero in client.get("/facturation/a-facturer/").content.decode()
+    r = client.post("/facturation/creer/", {"client": lbl.bl.commande.client_id, "bl": lbl.bl_id})
+    f = Facture.objects.get(lignes__ligne_bl=lbl)
+    assert r["Location"] == f"/facturation/{f.pk}/"
+    client.post(f"/facturation/{f.pk}/", {"action": "valider", "date": str(timezone.localdate())})
+    f.refresh_from_db()
+    assert f.numero and f.statut == "emise"
+    assert client.get(f"/facturation/{f.pk}/pdf/").content[:4] == b"%PDF"
+    client.post(f"/facturation/{f.pk}/", {"action": "reglement", "date": str(timezone.localdate()), "montant": str(f.total_ttc).replace(".", ","), "mode": "cheque"})
+    f.refresh_from_db()
+    assert f.statut == "reglee"
+    r = client.post("/facturation/export/", {"journal": "ventes", "du": "2026-01-01", "au": str(timezone.localdate())})
+    assert r.status_code == 200 and r["Content-Type"].startswith("text/csv") and r.content.startswith("\ufeffdate;journal".encode())
+
+
+def test_tableau_de_bord_compta(client, demo_complete):
+    connecter(client, "compta@demo.test")
+    page = client.get("/").content.decode()
+    assert "Chiffre d'affaires facturé du mois" in page and "Factures en retard de paiement" in page

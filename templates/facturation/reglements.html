@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Règlements{% endblock %}
+{% block fil %}<h1 class="titre-page">Règlements</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete"><form class="d-flex gap-2" method="get">
+    <input type="date" class="form-control form-control-sm" style="width:140px" name="du" value="{{ request.GET.du }}"><input type="date" class="form-control form-control-sm" style="width:140px" name="au" value="{{ request.GET.au }}">
+    <select class="form-select form-select-sm" style="width:180px" name="mode"><option value="">Tous modes</option>{% for v, l in modes %}<option value="{{ v }}" {% if request.GET.mode == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <button class="btn btn-sm btn-outline-primary">Filtrer</button></form><span class="small">Total : {{ total|euros }}</span></div>
+  <table class="table table-hover"><thead><tr><th>Date</th><th>Document</th><th>Client</th><th>Mode</th><th>Référence</th><th class="num">Montant</th><th>Saisi par</th></tr></thead><tbody>
+  {% for r in page %}<tr><td>{{ r.date|date:"d/m/Y" }}</td><td><a href="{% url 'facture' r.facture_id %}">{{ r.facture }}</a></td><td>{{ r.facture.nom_client }}</td><td>{{ r.get_mode_display }}</td><td class="small">{{ r.reference }}</td>
+    <td class="num">{% if r.facture.est_avoir %}−{% endif %}{{ r.montant|euros }}</td><td class="small">{{ r.saisi_par|default:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="7" class="text-secondary">Aucun règlement.</td></tr>{% endfor %}</tbody></table>
+  {% include "_pagination.html" %}
+</div>
+{% endblock %}

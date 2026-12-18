@@ -1,0 +1,60 @@
+{% extends "pdf/base_pdf.html" %}{% load erp %}
+{% block corps %}
+{% if brouillon %}<div class="projet">BROUILLON</div>{% endif %}
+<div class="entete">
+  <div class="emetteur">
+    {% if societe.logo %}<img src="file://{{ societe.logo.path }}" alt="">{% endif %}
+    <div class="nom">{{ societe.raison_sociale }}</div>
+    <div>{{ societe.forme_juridique }}{% if societe.capital %} au capital de {{ societe.capital }}{% endif %}</div>
+    <div>{{ societe.adresse }}<br>{{ societe.code_postal }} {{ societe.ville }}</div>
+    <div>SIRET {{ societe.siret }} · {{ societe.rcs }}</div>
+    <div>N° TVA intracommunautaire {{ societe.tva_intra }}</div>
+    <div>{% if societe.telephone %}Tél. {{ societe.telephone }}{% endif %}{% if societe.email %} · {{ societe.email }}{% endif %}</div>
+  </div>
+  <div class="titre-doc">
+    <h1>{% if f.est_avoir %}Avoir{% else %}Facture{% endif %}</h1>
+    <div><strong>N° {{ f.numero|default:"(brouillon, non numéroté)" }}</strong></div>
+    <div>Date : {{ f.date_facture|date:"d/m/Y"|default:"—" }}</div>
+    {% if not f.est_avoir %}<div>Échéance : <strong>{{ f.date_echeance|date:"d/m/Y"|default:"—" }}</strong></div>{% endif %}
+  </div>
+</div>
+<div class="bloc-adresses">
+  <div class="adresse"><div class="lib">Client</div>
+    {% if f.client_raison_sociale %}<strong>{{ f.client_raison_sociale }}</strong><br>{% for x in f.client_adresse.splitlines %}{{ x }}<br>{% endfor %}
+    {% else %}<strong>{{ f.client.raison_sociale }}</strong><br>{% for x in f.client.adresse_facturation.lignes %}{{ x }}<br>{% endfor %}{% endif %}
+    <div style="margin-top:1.5mm;font-size:8pt">Code client {{ f.client_code|default:f.client.code }}{% if f.client_siren or f.client.siret %} · SIREN {{ f.client_siren|default:f.client.siret|slice:":9" }}{% endif %}{% if f.client_tva_intra or f.client.tva_intra %} · TVA {{ f.client_tva_intra|default:f.client.tva_intra }}{% endif %}</div></div>
+  <div class="adresse"><div class="lib">Adresse de livraison</div>{% for x in f.adresse_livraison.splitlines %}{{ x }}<br>{% empty %}Identique{% endfor %}</div>
+</div>
+<table class="infos"><tr>
+  <td>Opération : <strong>livraison de biens</strong></td>
+  {% if f.est_avoir %}<td>{{ f.references|default:"" }}</td>{% else %}<td>Conditions de paiement : <strong>{{ f.condition_paiement|default:f.client.condition_paiement }}</strong></td>{% endif %}
+</tr></table>
+{% if f.references and not f.est_avoir %}<p style="font-size:8pt;margin:0 0 3mm">{% for x in f.references.splitlines %}{{ x }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+{% if f.motif %}<p style="margin:0 0 3mm"><strong>Motif de l'avoir :</strong> {{ f.motif }}</p>{% endif %}
+<table class="lignes">
+  <thead><tr><th>Référence</th><th>Désignation</th><th class="num">Qté</th><th class="num">PU HT</th><th class="num">TVA</th><th class="num">Montant HT</th></tr></thead>
+  <tbody>{% for l in lignes %}<tr><td>{{ l.ref }}</td><td>{{ l.designation }}{% if l.bl_numero %}<br><span style="font-size:7.5pt;color:#666">{{ l.bl_numero }}</span>{% endif %}</td>
+    <td class="num">{{ l.quantite }}</td><td class="num">{{ l.prix_unitaire_ht|prix }}</td><td class="num">{{ l.taux_tva|pct }}</td><td class="num">{{ l.montant_ht|euros }}</td></tr>{% endfor %}</tbody>
+</table>
+<table style="width:100%;margin-top:4mm"><tr>
+  <td style="width:52%;vertical-align:top">
+    <table class="lignes" style="width:95%"><thead><tr><th>Taux TVA</th><th class="num">Base HT</th><th class="num">TVA</th></tr></thead>
+      <tbody>{% for d in f.details_tva %}<tr><td>{{ d.taux|pct }}</td><td class="num">{{ d.base|euros }}</td><td class="num">{{ d.tva|euros }}</td></tr>{% endfor %}</tbody></table>
+  </td>
+  <td style="vertical-align:top"><table class="totaux" style="width:100%;margin-top:0">
+    <tr><td>Total HT</td><td class="num">{{ f.total_ht|euros }}</td></tr>
+    <tr><td>Total TVA</td><td class="num">{{ f.total_tva|euros }}</td></tr>
+    <tr class="ttc"><td>{% if f.est_avoir %}Montant de l'avoir TTC{% else %}Net à payer TTC{% endif %}</td><td class="num">{{ f.total_ttc|euros }}</td></tr>
+  </table></td>
+</tr></table>
+{% if f.commentaire %}<p style="margin-top:4mm">{{ f.commentaire }}</p>{% endif %}
+<div class="mentions">
+  {% if not f.est_avoir %}
+  <p><strong>Paiement au plus tard le {{ f.date_echeance|date:"d/m/Y"|default:"—" }}</strong> ({{ f.condition_paiement|default:f.client.condition_paiement }}){% if societe.iban %} par virement : IBAN {{ societe.iban }}{% if societe.bic %} · BIC {{ societe.bic }}{% endif %}{% if societe.banque %} · {{ societe.banque }}{% endif %}{% endif %}. Merci de rappeler le n° de facture.</p>
+  <p>{{ societe.mentions_penalites }}</p>
+  {% else %}
+  <p>Cet avoir sera remboursé ou imputé sur une prochaine facture. Il annule et remplace, à due concurrence, la facture d'origine.</p>
+  {% endif %}
+  {% if societe.pied_de_page %}<p>{{ societe.pied_de_page }}</p>{% endif %}
+</div>
+{% endblock %}

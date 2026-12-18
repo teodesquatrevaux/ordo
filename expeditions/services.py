@@ -57,6 +57,10 @@ def maj_statut(commande):
     if nouveau != commande.statut:
         commande.statut = nouveau
         commande.save(update_fields=["statut", "modifie_le"])
+    if nouveau == "expediee":
+        # une commande déjà facturée en partie passe directement au statut de facturation
+        from facturation.services import maj_statut_commande
+        commande = maj_statut_commande(commande)
     return commande
 
 

@@ -26,6 +26,8 @@ AUDITES = {
     "stock.StockArticle": set(),
     "expeditions.BonLivraison": {"cree_le"},
     "expeditions.LigneBL": set(),
+    "facturation.Facture": {"cree_le", "details_tva"},
+    "facturation.Reglement": {"saisi_le"},
 }
 
 

@@ -50,6 +50,12 @@
   {% empty %}<tr><td colspan="6" class="text-secondary">Aucun bon de livraison.</td></tr>{% endfor %}</tbody></table>
 </div>
 {% endif %}
+{% if perms.core.voir_factures and factures %}
+<div class="carte mb-3"><div class="entete"><strong>Factures et avoirs</strong></div>
+  <table class="table table-sm"><thead><tr><th>N°</th><th>Date</th><th>Statut</th><th class="num">TTC</th><th></th></tr></thead><tbody>
+  {% for f in factures %}<tr><td><a href="{% url 'facture' f.pk %}">{{ f }}</a></td><td>{{ f.date_facture|date:"d/m/Y"|default:"—" }}</td><td>{{ f.get_statut_display }}{% if f.en_retard and not f.est_avoir %} <span class="badge text-bg-danger">en retard</span>{% endif %}</td><td class="num">{% if f.est_avoir %}−{% endif %}{{ f.total_ttc|euros }}</td><td class="text-end"><a class="small" href="{% url 'facture_pdf' f.pk %}" target="_blank">PDF</a></td></tr>{% endfor %}
+  </tbody></table></div>
+{% endif %}
 
 <div class="row g-3">
   {% if form and commande.statut != 'annulee' %}

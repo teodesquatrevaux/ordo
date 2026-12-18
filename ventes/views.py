@@ -101,6 +101,11 @@ def contexte_commande(commande, request):
     }
 
 
+def _factures_commande(commande):
+    from facturation.models import Facture
+    return Facture.objects.filter(lignes__ligne_commande__commande=commande).distinct().order_by("date_facture", "id")
+
+
 @droit("voir_commandes")
 def fiche(request, pk):
     commande = get_object_or_404(Commande.objects.select_related("client", "adresse_livraison", "adresse_facturation", "lot_import"), pk=pk)
@@ -117,6 +122,7 @@ def fiche(request, pk):
     ctx.update({
         "form": form, "articles": articles_actifs(), "clients": Client.objects.filter(actif=True).only("id", "raison_sociale"),
         "historique": JournalAudit.objects.filter(Q(objet_type="Commande", objet_id=str(pk)) | Q(parent_type="Commande", parent_id=str(pk)))[:60],
+        "factures": _factures_commande(commande),
     })
     return render(request, "ventes/fiche.html", ctx)
 

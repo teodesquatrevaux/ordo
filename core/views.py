@@ -65,6 +65,15 @@ def tableau_de_bord(request):
         ctx.update(logistique=True, nb_a_expedier=pretes, nb_retards=retards,
                    bl_en_preparation=BonLivraison.objects.filter(statut="preparation").select_related("commande", "commande__client"),
                    expedies_jour=BonLivraison.objects.filter(statut="expedie", date_expedition=aujourd_hui).count())
+    if u.has_perm("core.voir_factures"):
+        from django.db.models import Sum
+        from facturation.models import Facture
+        from facturation.services import bl_a_facturer
+        validees = Facture.objects.exclude(statut="brouillon").filter(date_facture__gte=debut_mois, date_facture__lte=aujourd_hui)
+        ca = (validees.filter(type="facture").aggregate(t=Sum("total_ht"))["t"] or 0) - (validees.filter(type="avoir").aggregate(t=Sum("total_ht"))["t"] or 0)
+        retard = Facture.objects.filter(type="facture", statut="emise", date_echeance__lt=aujourd_hui).select_related("client").order_by("date_echeance")
+        ctx.update(facturation=True, ca_mois=ca, factures_en_retard=retard, montant_retard=retard.aggregate(t=Sum("total_ttc"))["t"] or 0,
+                   nb_bl_a_facturer=sum(len(v) for v in bl_a_facturer().values()))
     if u.has_perm("core.voir_stock") or u.has_perm("core.voir_articles"):
         alertes = (Article.objects.filter(actif=True).select_related("stock")
                    .filter(stock__physique__lte=F("stock__reserve") + F("seuil_alerte")).order_by("ref"))

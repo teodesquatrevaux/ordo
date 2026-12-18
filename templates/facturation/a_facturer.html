@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}À facturer{% endblock %}
+{% block fil %}<h1 class="titre-page">À facturer</h1>{% endblock %}
+{% block contenu %}
+<p class="small text-secondary">BL expédiés non encore facturés, par client. Une facture peut regrouper plusieurs BL d'un même client.</p>
+{% for g in clients %}
+<div class="carte mb-3">
+  <form method="post" action="{% url 'facture_creer' %}">{% csrf_token %}<input type="hidden" name="client" value="{{ g.client.pk }}">
+  <div class="entete"><div><a href="{% url 'client' g.client.pk %}" class="fw-semibold">{{ g.client }}</a> <span class="small text-secondary">{{ g.client.condition_paiement|default:"" }}</span></div>
+    <div class="d-flex align-items-center gap-3"><span class="small">{{ g.bls|length }} BL · {{ g.total|euros }} HT</span>
+    {% if perms.core.gerer_factures %}<button class="btn btn-sm btn-primary">Créer la facture (BL cochés)</button>{% endif %}</div></div>
+  <table class="table table-sm"><thead><tr><th style="width:2rem"></th><th>BL</th><th>Expédié le</th><th>Commande</th><th>Réf. client</th><th class="num">Montant HT</th></tr></thead><tbody>
+  {% for bl, montant in g.bls %}<tr><td><input class="form-check-input" type="checkbox" name="bl" value="{{ bl.pk }}" checked {% if not perms.core.gerer_factures %}disabled{% endif %}></td>
+    <td><a href="{% url 'bl' bl.pk %}">{{ bl.numero }}</a></td><td>{{ bl.date_expedition|date:"d/m/Y" }}</td><td><a href="{% url 'commande' bl.commande_id %}">{{ bl.commande.numero }}</a></td><td class="small">{{ bl.commande.ref_client }}</td><td class="num">{{ montant|euros }}</td></tr>{% endfor %}
+  </tbody></table>
+  </form>
+</div>
+{% empty %}<div class="carte corps text-secondary">Rien à facturer : tous les BL expédiés sont facturés.</div>{% endfor %}
+{% endblock %}

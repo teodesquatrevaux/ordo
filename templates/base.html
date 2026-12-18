@@ -26,6 +26,14 @@
   {% if perms.core.voir_stock %}<a class="lien {% if url == 'stock' or url == 'stock_article' %}actif{% endif %}" href="{% url 'stock' %}">Stock</a>
   <a class="lien {% if url == 'mouvements' %}actif{% endif %}" href="{% url 'mouvements' %}">Mouvements de stock</a>{% endif %}
   {% endif %}
+  {% if perms.core.voir_factures %}
+  <div class="titre">Facturation</div>
+  <a class="lien {% if url == 'a_facturer' %}actif{% endif %}" href="{% url 'a_facturer' %}">À facturer</a>
+  <a class="lien {% if url == 'factures' or url == 'facture' or url == 'facture_avoir' %}actif{% endif %}" href="{% url 'factures' %}">Factures et avoirs</a>
+  <a class="lien {% if url == 'impayes' %}actif{% endif %}" href="{% url 'impayes' %}">Impayés</a>
+  <a class="lien {% if url == 'reglements' %}actif{% endif %}" href="{% url 'reglements' %}">Règlements</a>
+  {% if perms.core.gerer_factures %}<a class="lien {% if url == 'export_comptable' %}actif{% endif %}" href="{% url 'export_comptable' %}">Export comptable</a>{% endif %}
+  {% endif %}
   {% if perms.core.voir_articles or perms.core.voir_clients %}
   <div class="titre">Référentiel</div>
   {% if perms.core.voir_articles %}<a class="lien {% if url == 'articles' or url == 'article' or url == 'article_creer' or url == 'import_catalogue' or url == 'import_catalogue_apercu' %}actif{% endif %}" href="{% url 'articles' %}">Articles</a>

@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Export comptable{% endblock %}
+{% block fil %}<h1 class="titre-page">Export comptable</h1>{% endblock %}
+{% block contenu %}
+<div class="row g-3">
+<div class="col-lg-5"><div class="carte"><div class="entete"><strong>Nouvel export CSV</strong></div><div class="corps">
+  <form method="post">{% csrf_token %}
+    <label class="form-label">Journal</label><select class="form-select form-select-sm mb-2" name="journal">{% for v, l in journaux %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+    <div class="row g-2 mb-2"><div class="col"><label class="form-label">Du</label><input class="form-control form-control-sm" type="date" name="du" value="{{ du|date:'Y-m-d' }}"></div>
+      <div class="col"><label class="form-label">Au</label><input class="form-control form-control-sm" type="date" name="au" value="{{ au|date:'Y-m-d' }}"></div></div>
+    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="deja_exportes" value="1" id="de"><label class="form-check-label small" for="de">Inclure les pièces déjà exportées (réédition)</label></div>
+    <button class="btn btn-primary">Générer et télécharger</button>
+  </form>
+  <div class="small text-secondary mt-3">
+    CSV séparateur « ; », virgule décimale, UTF-8 avec BOM. Colonnes : <code>date;journal;compte;compte_auxiliaire;piece;libelle;debit;credit;echeance</code>.<br>
+    Ventes ({{ societe.journal_ventes }}) : client {{ societe.compte_clients }} + compte auxiliaire = code client au débit (TTC), {{ societe.compte_ventes }} au crédit (HT), TVA collectée par taux
+    ({{ societe.compte_tva_20 }} / {{ societe.compte_tva_10 }} / {{ societe.compte_tva_55 }}) ; sens inverse pour les avoirs.
+    Règlements ({{ societe.journal_banque }}) : {{ societe.compte_banque }} au débit, client au crédit. Comptes modifiables dans Administration › Société.
+    Chaque export est équilibré (débit = crédit) et les pièces sont marquées exportées.
+  </div>
+</div></div></div>
+<div class="col-lg-7"><div class="carte"><div class="entete"><strong>Exports précédents</strong></div>
+  <table class="table table-sm"><thead><tr><th>Date</th><th>Journal</th><th>Période</th><th class="num">Pièces</th><th class="num">Total débit</th><th>Par</th><th></th></tr></thead><tbody>
+  {% for e in exports %}<tr><td>{{ e.date|date:"d/m/Y H:i" }}</td><td>{{ e.get_journal_display }}</td><td>{{ e.du|date:"d/m/Y" }} → {{ e.au|date:"d/m/Y" }}</td><td class="num">{{ e.nb_pieces }}</td><td class="num">{{ e.total_debit|euros }}</td><td class="small">{{ e.utilisateur|default:"—" }}</td><td><a class="small" href="{% url 'export_fichier' e.pk %}">Fichier</a></td></tr>
+  {% empty %}<tr><td colspan="7" class="text-secondary">Aucun export.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endblock %}

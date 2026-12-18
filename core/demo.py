@@ -254,6 +254,20 @@ def creer_commandes(adv):
     confirmees = []
     articles = list(Article.objects.filter(actif=True).select_related("stock"))
     clients = list(Client.objects.all())
+    # une commande plus ancienne, payable comptant : sa facture sera en retard de paiement
+    garage = Client.objects.get(raison_sociale="Garage Technic 38")
+    d = aujourd_hui - datetime.timedelta(days=45)
+    ancienne = Commande.objects.create(client=garage, client_nom_recu=garage.raison_sociale, ref_client=f"GT-{d:%m%d}", date_commande=d,
+                                       date_livraison=d + datetime.timedelta(days=3), adresse_livraison=garage.adresse_livraison,
+                                       adresse_facturation=garage.adresse_facturation, origine="manuelle", cree_par=adv)
+    for n, ref in enumerate(["15625", "469200"], 1):
+        ligne = LigneCommande(commande=ancienne, numero=n, ref_recue=ref, quantite=2)
+        ventes.appliquer_article(ligne, Article.objects.get(ref=ref), garage)
+        ventes.controler_ligne(ligne)
+        ligne.save()
+    ventes.confirmer(ancienne)
+    Commande.objects.filter(pk=ancienne.pk).update(confirmee_le=timezone.make_aware(datetime.datetime.combine(d, datetime.time(9, 0))))
+    confirmees.append((ancienne, d))
     for k in range(10):
         client = clients[(k * 4) % len(clients)]
         d = aujourd_hui - datetime.timedelta(days=21 - k * 2)
@@ -296,18 +310,18 @@ def creer_expeditions(confirmees):
     magasin = Utilisateur.objects.get(email="magasin@demo.test")
     with contexte_audit(utilisateur=magasin, origine="script"):
         from ventes.services import ErreurMetier
-        for i, (cmd, d) in enumerate(confirmees[:5]):
+        for i, (cmd, d) in enumerate(confirmees[:6]):
             try:
                 bl = exp.creer_bl(cmd, magasin)
             except ErreurMetier:
                 continue  # rien de réservé
-            if i == 3:  # livraison partielle : la moitié de chaque ligne (au moins une pièce sur la première)
+            if i == 4:  # livraison partielle : la moitié de chaque ligne (au moins une pièce sur la première)
                 q = {l.id: l.quantite // 2 for l in bl.lignes.all()}
                 if not any(q.values()):
                     premiere = bl.lignes.order_by("id").first()
                     q[premiere.id] = 1
                 exp.modifier_quantites(bl, q)
-            if i == 4:
+            if i == 5:
                 continue  # reste en préparation
             bl.transporteur = ["Messagerie express", "Enlèvement client", "Transporteur régional"][i % 3]
             bl.numero_suivi = f"DEMO{d:%m%d}{i:03d}"
@@ -318,6 +332,29 @@ def creer_expeditions(confirmees):
                 date=timezone.make_aware(datetime.datetime.combine(d + datetime.timedelta(days=2), datetime.time(15, 30))))
         stock.entree(Article.objects.get(ref="C17705"), 24, magasin, "Réassort fournisseur (démo)")
         stock.correction(Article.objects.get(ref="K80052"), 60, magasin, "Comptage : boîte abîmée retirée (démo)")
+
+
+def creer_facturation():
+    """Factures des BL expédiés (sauf le dernier, laissé « à facturer »), quelques règlements,
+    une facture comptant en retard et un avoir de geste commercial."""
+    from expeditions.models import BonLivraison
+    from facturation import services as fact
+
+    compta = Utilisateur.objects.get(email="compta@demo.test")
+    aujourd_hui = timezone.localdate()
+    with contexte_audit(utilisateur=compta, origine="script"):
+        bls = list(BonLivraison.objects.filter(statut="expedie").select_related("commande", "commande__client").order_by("date_expedition", "id"))
+        factures = []
+        for bl in bls[:-1]:  # le dernier BL expédié reste « à facturer »
+            f = fact.creer_facture(bl.commande.client, [bl], compta)
+            factures.append(fact.valider(f, compta, min(bl.date_expedition, aujourd_hui)))
+        for f in factures[1:3]:  # deux factures réglées par virement
+            fact.enregistrer_reglement(f, min(f.date_facture + datetime.timedelta(days=8), aujourd_hui), f.total_ttc, "virement",
+                                       f"VIR {f.client_code} {f.numero}", compta)
+        if len(factures) > 3:
+            a = fact.creer_avoir(factures[3], {}, "Geste commercial : retard de livraison", compta,
+                                 geste=("Remise exceptionnelle pour retard de livraison", Decimal("15.00"), Decimal("20.00")))
+            fact.valider(a, compta, aujourd_hui)
 
 
 @transaction.atomic
@@ -334,3 +371,4 @@ def initialiser(avec_donnees=True):
         creer_clients()
     with contexte_audit(utilisateur=adv, origine="script"):
         creer_commandes(adv)
+    creer_facturation()

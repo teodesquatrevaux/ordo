@@ -20,7 +20,13 @@
   <div class="col-md-3"><a class="lien-discret" href="{% url 'a_expedier' %}"><div class="carte kpi" {% if nb_retards %}style="border-color:#dc3545"{% endif %}><div class="valeur {% if nb_retards %}text-danger{% endif %}">{{ nb_retards }}</div><div class="libelle">Commandes en retard de livraison</div></div></a></div>
 </div>
 {% endif %}
-<p class="text-secondary small mb-3">Le chiffre d'affaires facturé et les factures en retard s'afficheront ici avec le module Facturation (lot 3).</p>
+{% if facturation %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><a class="lien-discret" href="{% url 'factures' %}?du={{ aujourd_hui|date:'Y-m' }}-01"><div class="carte kpi"><div class="valeur">{{ ca_mois|euros }}</div><div class="libelle">Chiffre d'affaires facturé du mois (HT, avoirs déduits)</div></div></a></div>
+  <div class="col-md-4"><a class="lien-discret" href="{% url 'impayes' %}?retard=1"><div class="carte kpi" {% if factures_en_retard %}style="border-color:#dc3545"{% endif %}><div class="valeur {% if factures_en_retard %}text-danger{% endif %}">{{ montant_retard|euros }}</div><div class="libelle">Factures en retard de paiement : {{ factures_en_retard|length }} (TTC)</div></div></a></div>
+  <div class="col-md-4"><a class="lien-discret" href="{% url 'a_facturer' %}"><div class="carte kpi"><div class="valeur">{{ nb_bl_a_facturer }}</div><div class="libelle">BL expédiés à facturer</div></div></a></div>
+</div>
+{% endif %}
 
 <div class="row g-3">
   {% if perms.core.voir_commandes %}

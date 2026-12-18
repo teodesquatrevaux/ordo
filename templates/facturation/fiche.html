@@ -1,0 +1,80 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}{{ f }}{% endblock %}
+{% block fil %}<a href="{% url 'factures' %}" class="text-secondary small">Factures</a> / <h1 class="titre-page d-inline">{{ f }}</h1> <span class="text-secondary">· {{ f.nom_client }}</span>{% endblock %}
+{% block contenu %}
+<div class="carte mb-3">
+  <div class="entete">
+    <div>{% if f.statut == 'brouillon' %}<span class="badge text-bg-secondary">Brouillon</span> <span class="small text-secondary">sans numéro tant qu'il n'est pas validé</span>
+      {% elif f.statut == 'reglee' %}<span class="badge text-bg-success">{% if f.est_avoir %}Soldé{% else %}Réglée{% endif %}</span>
+      {% else %}<span class="badge {% if f.en_retard and not f.est_avoir %}text-bg-danger{% else %}text-bg-primary{% endif %}">{% if f.est_avoir %}Émis{% elif f.en_retard %}En retard de {{ f.jours_retard }} j{% else %}À régler{% endif %}</span>{% endif %}
+      {% if f.date_facture %}<span class="ms-2">du {{ f.date_facture|date:"d/m/Y" }} · échéance {{ f.date_echeance|date:"d/m/Y" }} · {{ f.condition_paiement }}</span>{% endif %}
+      {% if f.facture_origine %} · sur <a href="{% url 'facture' f.facture_origine_id %}">{{ f.facture_origine }}</a>{% endif %}
+      {% if f.exportee_le %} · <span class="small text-secondary">exporté en comptabilité le {{ f.exportee_le|date:"d/m/Y" }}</span>{% endif %}</div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'facture_pdf' f.pk %}" target="_blank">PDF{% if f.statut == 'brouillon' %} (aperçu){% endif %}</a>
+      {% if peut and not f.est_avoir and f.statut != 'brouillon' %}<a class="btn btn-sm btn-outline-warning" href="{% url 'facture_avoir' f.pk %}">Créer un avoir</a>{% endif %}
+    </div>
+  </div>
+  {% if f.motif %}<div class="px-3 pt-2"><strong>Motif :</strong> {{ f.motif }}{% if f.remise_en_stock %} · <span class="small">quantités remises en stock à la validation</span>{% endif %}</div>{% endif %}
+  {% if f.references %}<div class="px-3 pt-2 small text-secondary" style="white-space:pre-line">{{ f.references }}</div>{% endif %}
+  <table class="table table-sm-plus mt-2">
+    <thead><tr><th>Réf.</th><th>Désignation</th><th>BL</th><th class="num">Qté</th><th class="num">PU HT</th><th class="num">TVA</th><th class="num">Montant HT</th>{% if f.modifiable and peut %}<th></th>{% endif %}</tr></thead>
+    <tbody>{% for l in lignes %}<tr><td class="ref">{{ l.ref }}</td><td>{{ l.designation|truncatechars:80 }}</td><td class="small">{{ l.bl_numero }}</td><td class="num">{{ l.quantite }}</td><td class="num">{{ l.prix_unitaire_ht|prix }}</td><td class="num small">{{ l.taux_tva|pct }}</td><td class="num">{{ l.montant_ht|euros }}</td>
+      {% if f.modifiable and peut %}<td class="text-end"><form method="post" class="m-0">{% csrf_token %}<input type="hidden" name="action" value="supprimer_ligne"><input type="hidden" name="ligne" value="{{ l.pk }}"><button class="btn btn-sm btn-outline-danger py-0" title="Retirer la ligne (le BL redevient à facturer)">×</button></form></td>{% endif %}</tr>{% endfor %}</tbody>
+  </table>
+  <div class="d-flex justify-content-end border-top"><table class="table table-sm w-auto mb-0 me-5">
+    <tr><td class="text-secondary text-end pe-4">Total HT</td><td class="num fw-semibold">{{ f.total_ht|euros }}</td></tr>
+    {% for d in f.details_tva %}<tr><td class="text-secondary small text-end pe-4">TVA {{ d.taux|pct }} sur {{ d.base|euros }}</td><td class="num small">{{ d.tva|euros }}</td></tr>{% endfor %}
+    <tr><td class="text-secondary text-end pe-4">Total TTC</td><td class="num fw-semibold">{{ f.total_ttc|euros }}</td></tr>
+  </table></div>
+  {% if f.modifiable and peut %}
+  <form method="post" class="row g-2 align-items-end px-3 py-2 border-top bg-light">{% csrf_token %}<input type="hidden" name="action" value="ligne_libre">
+    <div class="col-md-4"><label class="form-label">{% if f.est_avoir %}Geste commercial / ligne libre{% else %}Ligne libre (frais de port, emballage…){% endif %}</label><input class="form-control form-control-sm" name="designation" required></div>
+    <div class="col-md-1"><label class="form-label">Qté</label><input class="form-control form-control-sm" type="number" min="1" name="quantite" value="1"></div>
+    <div class="col-md-2"><label class="form-label">PU HT</label><input class="form-control form-control-sm" name="prix" inputmode="decimal" required></div>
+    <div class="col-md-2"><label class="form-label">TVA</label><select class="form-select form-select-sm" name="taux_tva">{% for v, l in taux_tva %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-outline-primary">Ajouter</button></div>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    {% if f.modifiable and peut %}
+    <div class="carte mb-3"><div class="entete"><strong>Validation</strong></div><div class="corps">
+      <form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="action" value="commentaire">
+        <label class="form-label">Commentaire imprimé</label><textarea class="form-control form-control-sm mb-2" name="commentaire" rows="2">{{ f.commentaire }}</textarea>
+        <button class="btn btn-sm btn-outline-secondary">Enregistrer le commentaire</button></form>
+      <form method="post" class="d-flex gap-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="valider">
+        <div><label class="form-label">Date {% if f.est_avoir %}de l'avoir{% else %}de facture{% endif %}</label><input class="form-control form-control-sm" type="date" name="date" value="{{ aujourd_hui|date:'Y-m-d' }}" max="{{ aujourd_hui|date:'Y-m-d' }}"></div>
+        <button class="btn btn-success">Valider : numéro définitif</button>
+      </form>
+      <div class="form-text">Après validation : numéro continu attribué, informations client figées, plus aucune modification (correction par avoir).</div>
+      <form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="action" value="supprimer"><button class="btn btn-sm btn-outline-danger">Supprimer le brouillon</button></form>
+    </div></div>
+    {% endif %}
+    {% if f.statut != 'brouillon' %}
+    <div class="carte mb-3"><div class="entete"><strong>{% if f.est_avoir %}Remboursement / imputation{% else %}Règlement{% endif %}</strong></div><div class="corps">
+      {% if reglement %}
+        <div>{{ reglement.get_mode_display }} de <strong>{{ reglement.montant|euros }}</strong> le {{ reglement.date|date:"d/m/Y" }}{% if reglement.reference %} · réf. {{ reglement.reference }}{% endif %}</div>
+        <div class="small text-secondary">Saisi par {{ reglement.saisi_par|default:"—" }} le {{ reglement.saisi_le|date:"d/m/Y H:i" }}{% if reglement.exporte_le %} · exporté le {{ reglement.exporte_le|date:"d/m/Y" }}{% endif %}</div>
+        {% if peut and not reglement.exporte_le %}<form method="post" class="d-flex gap-2 mt-2">{% csrf_token %}<input type="hidden" name="action" value="annuler_reglement">
+          <input class="form-control form-control-sm" name="motif" placeholder="Motif (chèque impayé, erreur…)" required><button class="btn btn-sm btn-outline-danger text-nowrap">Annuler le règlement</button></form>{% endif %}
+      {% elif peut %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="reglement">
+          <div class="col-md-4"><label class="form-label">Date</label><input class="form-control form-control-sm" type="date" name="date" value="{{ aujourd_hui|date:'Y-m-d' }}" max="{{ aujourd_hui|date:'Y-m-d' }}"></div>
+          <div class="col-md-4"><label class="form-label">Montant</label><input class="form-control form-control-sm" name="montant" value="{{ f.total_ttc|montant }}" inputmode="decimal"></div>
+          <div class="col-md-4"><label class="form-label">Mode</label><select class="form-select form-select-sm" name="mode">{% for v, l in modes %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+          <div class="col-md-8"><label class="form-label">Référence</label><input class="form-control form-control-sm" name="reference" placeholder="n° de chèque, libellé du virement…"></div>
+          <div class="col-md-4"><button class="btn btn-sm btn-success w-100">Enregistrer</button></div>
+        </form>
+        <div class="form-text">Un règlement solde le document pour son montant TTC exact ({{ f.total_ttc|euros }}).</div>
+      {% else %}<span class="text-secondary">Non réglé.</span>{% endif %}
+    </div></div>
+    {% endif %}
+    {% if avoirs %}<div class="carte"><div class="entete"><strong>Avoirs sur cette facture</strong></div><ul class="list-group list-group-flush">
+      {% for a in avoirs %}<li class="list-group-item"><a href="{% url 'facture' a.pk %}">{{ a }}</a> · {{ a.get_statut_display }} · {{ a.total_ttc|euros }} TTC · {{ a.motif }}</li>{% endfor %}</ul></div>{% endif %}
+  </div>
+  <div class="col-lg-6"><div class="carte"><div class="entete"><strong>Historique</strong></div>{% include "_historique.html" %}</div></div>
+</div>
+{% endblock %}

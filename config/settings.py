@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "ventes",
     "imports",
     "expeditions",
+    "facturation",
 ]
 
 MIDDLEWARE = [
