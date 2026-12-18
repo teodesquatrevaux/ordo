@@ -112,6 +112,12 @@ ORDO_FIXTURES_DIR = BASE_DIR / "tests" / "fixtures"
 
 LOGGING = {
     "version": 1,
-    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "disable_existing_loggers": False,
+    "formatters": {"simple": {"format": "{asctime} {levelname} {name} : {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "simple"}},
     "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {
+        # erreurs 500 (avec la trace) visibles dans « docker compose logs web »
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+    },
 }

@@ -36,10 +36,8 @@ def liste(request):
 
 
 def _retour_sur(request):
-    suivant = request.POST.get("suivant") or request.GET.get("suivant")
-    if suivant and url_has_allowed_host_and_scheme(suivant, allowed_hosts={request.get_host()}):
-        return suivant
-    return None
+    from ventes.views import url_suivante
+    return url_suivante(request)
 
 
 @droit("gerer_clients")
@@ -59,8 +57,7 @@ def creer(request):
                 messages.success(request, f"Commande {cmd.numero} rattachée à {c}.")
         suivant = _retour_sur(request)
         if suivant:
-            sep = "&" if "?" in suivant else "?"
-            return redirect(f"{suivant}{sep}client_cree={c.pk}")
+            return redirect(suivant)
         return redirect("client", pk=c.pk)
     return render(request, "tiers/creer.html", {"form": form, "suivant": _retour_sur(request) or ""})
 

@@ -16,7 +16,7 @@
           <pre class="bg-light p-2 rounded mt-1 mb-2">numero_commande_client;client;date_commande;date_livraison;ligne;reference;designation;quantite;prix_unitaire_ht</pre>
           Les lignes sont regroupées par n° de commande client. Une référence inconnue, une quantité ou un prix vide ne bloquent jamais l'import :
           la ligne est créée « à vérifier » et se corrige sur l'écran de contrôle avant validation. Prix vide = tarif client.
-          Les commandes sont aussi reçues par l'API (<code>POST /api/v1/imports/</code>).
+          Les commandes sont aussi reçues par l'API (<code>POST /api/v1/imports/</code>, <a href="{% url 'api_doc' %}">documentation</a>).
         </div>
       </div>
     </div>

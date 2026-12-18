@@ -146,6 +146,12 @@ def creer_comptes():
         api.set_unusable_password()
         api.save()
     api.groups.set([Group.objects.get(name="ADV")])
+
+
+def creer_jeton_demo():
+    """Jeton fixe du compte technique Ordo, créé seulement avec les données de démo
+    (régénérable ensuite dans Administration › Jetons API)."""
+    api = Utilisateur.objects.get(email="ordo-api@demo.test")
     Token.objects.filter(user=api).delete()
     Token.objects.create(user=api, key=JETON_API_DEMO)
 
@@ -283,6 +289,7 @@ def initialiser(avec_donnees=True):
     creer_comptes()
     if not avec_donnees:
         return
+    creer_jeton_demo()
     admin = Utilisateur.objects.get(email="admin@demo.test")
     adv = Utilisateur.objects.get(email="adv@demo.test")
     with contexte_audit(utilisateur=admin, origine="script"):

@@ -40,7 +40,11 @@ def prix(valeur):
     if valeur in (None, ""):
         return ""
     d = Decimal(valeur)
-    return _fr(d, 2 if d == d.quantize(Decimal("0.01")) else 4)
+    if d == d.quantize(Decimal("0.01")):
+        return _fr(d, 2)
+    # au-delà de 2 décimales, seulement les chiffres utiles : 28,0250 -> 28,025
+    decimales = max(2, -d.normalize().as_tuple().exponent)
+    return _fr(d, min(decimales, 4))
 
 
 @register.filter

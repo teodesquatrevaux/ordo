@@ -18,11 +18,17 @@ from ventes.forms import CommandeForm, LigneForm
 from ventes.models import Commande, LigneCommande
 
 
-def _suivant(request, defaut):
-    s = request.POST.get("suivant") or request.GET.get("suivant")
-    if s and url_has_allowed_host_and_scheme(s, allowed_hosts={request.get_host()}):
+def url_suivante(request, defaut=None):
+    """URL de retour transmise par un formulaire (« suivant »), si elle est sûre et désigne bien une page.
+    Une ancre seule (« #commande-26 ») ou une adresse externe est refusée : on revient à la valeur par défaut."""
+    s = (request.POST.get("suivant") or request.GET.get("suivant") or "").strip()
+    if s and s.startswith("/") and not s.startswith("//") and url_has_allowed_host_and_scheme(s, allowed_hosts={request.get_host()}):
         return s
     return defaut
+
+
+def _suivant(request, defaut):
+    return url_suivante(request, defaut)
 
 
 def articles_actifs():

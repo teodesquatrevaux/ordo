@@ -19,4 +19,5 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Données de démo créées. Comptes (mot de passe « %s ») :" % MOT_DE_PASSE_DEMO))
         for email, nom, role in COMPTES:
             self.stdout.write(f"  {role:<14} {email}")
-        self.stdout.write(f"  Jeton API Ordo : {JETON_API_DEMO}")
+        if not sans_donnees:
+            self.stdout.write(f"  Jeton API du compte technique Ordo (démo) : {JETON_API_DEMO}")

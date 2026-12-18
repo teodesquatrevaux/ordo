@@ -1,9 +1,9 @@
 {% load static %}<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><title>Connexion · Ordo ERP</title>
+<html lang="fr"><head><meta charset="utf-8"><title>Connexion · Comptoir</title>
 <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}"><link rel="stylesheet" href="{% static 'css/erp.css' %}"></head>
 <body class="d-flex align-items-center justify-content-center" style="min-height:100vh;background:#14304f">
 <div class="carte p-4" style="width:380px">
-  <h1 class="h4 mb-1">Ordo ERP</h1>
+  <h1 class="h4 mb-1">Comptoir</h1>
   <p class="text-secondary mb-4">Gestion commerciale — connexion</p>
   <form method="post">{% csrf_token %}
     {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}

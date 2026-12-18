@@ -178,7 +178,7 @@ def test_api_import_multipart(client, base, fichier):
     cmd = Commande.objects.get(numero=d["commandes"][0]["numero"])
     assert cmd.origine == "ordo_api"
     e = JournalAudit.objects.filter(objet_type="Commande", objet_id=str(cmd.pk), action="creation").get()
-    assert e.origine == "API" and e.utilisateur_libelle == "ordo-api@demo.test"
+    assert e.origine == "API Ordo" and e.utilisateur_libelle == "ordo-api@demo.test"
     r2 = client.get(f"/api/v1/imports/{d['id']}/", HTTP_AUTHORIZATION=f"Token {JETON_API_DEMO}")
     assert r2.status_code == 200 and r2.json()["lot"] == d["lot"]
 
@@ -195,3 +195,65 @@ def test_api_fichier_illisible_et_authentification(client, base):
     assert r.status_code == 422 and r.json()["statut"] == "rejete"
     assert client.post("/api/v1/imports/", {}).status_code in (401, 403)
     assert client.post("/api/v1/imports/", {}, HTTP_AUTHORIZATION="Token faux").status_code == 401
+
+
+def _champ(html, action, nom):
+    """Valeur d'un champ caché du formulaire dont l'action est donnée (comme l'enverrait le navigateur)."""
+    import html as h
+    import re
+    bloc = re.search(r'<form[^>]*action="' + re.escape(action) + r'".*?</form>', html, re.S).group(0)
+    return h.unescape(re.search(r'name="' + nom + r'" value="([^"]*)"', bloc).group(1))
+
+
+def test_rattacher_client_depuis_ecran_du_lot(client, base):
+    """Reproduit le navigateur : le formulaire « Rattacher » de l'écran du lot renvoie sur l'écran du lot."""
+    connecter(client, "adv@demo.test")
+    client.post("/imports/exemples/02_client_inconnu.csv/importer/")
+    lot = LotImport.objects.latest("id")
+    cmd = lot.commandes.get()
+    html = client.get(f"/imports/lots/{lot.pk}/").content.decode()
+    action = f"/commandes/{cmd.pk}/client/"
+    suivant = _champ(html, action, "suivant")
+    assert suivant == f"/imports/lots/{lot.pk}/#commande-{cmd.pk}"
+    martin = Client.objects.get(raison_sociale="Atelier Martin Précision")
+    r = client.post(action, {"client": [martin.pk, ""], "retenir_nom": "1", "suivant": suivant})
+    assert r.status_code == 302 and r["Location"] == suivant
+    # le lien « Créer ce client » renvoie aussi sur l'écran du lot
+    import re
+    lien = re.search(r'href="(/clients/nouveau/\?[^"]*)"', client.get(f"/imports/lots/{lot.pk}/").content.decode())
+    assert lien is None  # client rattaché : plus de bloc « client inconnu »
+
+
+def test_lien_creer_client_depuis_le_lot(client, base):
+    import html as h
+    import re
+    connecter(client, "adv@demo.test")
+    client.post("/imports/exemples/02_client_inconnu.csv/importer/")
+    lot = LotImport.objects.latest("id")
+    page = client.get(f"/imports/lots/{lot.pk}/").content.decode()
+    lien = h.unescape(re.search(r'href="(/clients/nouveau/\?[^"]*)"', page).group(1))
+    assert f"suivant=/imports/lots/{lot.pk}/" in lien.replace("%2F", "/")
+    # les formulaires de validation et d'ajout de ligne pointent aussi sur l'écran du lot
+    cmd = lot.commandes.get()
+    assert _champ(page, f"/commandes/{cmd.pk}/action/confirmer/", "suivant").startswith(f"/imports/lots/{lot.pk}/")
+    assert _champ(page, f"/commandes/{cmd.pk}/lignes/ajouter/", "suivant").startswith(f"/imports/lots/{lot.pk}/")
+
+
+def test_suivant_ancre_seule_refusee(client, base):
+    connecter(client, "adv@demo.test")
+    client.post("/imports/exemples/02_client_inconnu.csv/importer/")
+    cmd = LotImport.objects.latest("id").commandes.get()
+    martin = Client.objects.get(raison_sociale="Atelier Martin Précision")
+    for mauvais in ["#commande-26", "https://exemple.invalid/", "//exemple.invalid/x"]:
+        r = client.post(f"/commandes/{cmd.pk}/action/brouillon/", {"suivant": mauvais})
+        assert r.status_code == 302 and r["Location"] == f"/commandes/{cmd.pk}/"
+    r = client.post(f"/commandes/{cmd.pk}/client/", {"client": martin.pk, "suivant": "#commande-26"})
+    assert r.status_code == 302 and r["Location"] == f"/commandes/{cmd.pk}/"
+
+
+def test_api_lignes_mal_formees_422(client, base):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from imports.lecture import COLONNES
+    contenu = ("\ufeff" + ";".join(COLONNES) + "\r\n260311,Atelier,2026-12-14,,1,18003,Pied,5,21.80\r\n").encode()
+    r = client.post("/api/v1/imports/", {"fichier": SimpleUploadedFile("x.csv", contenu)}, HTTP_AUTHORIZATION=f"Token {JETON_API_DEMO}")
+    assert r.status_code == 422 and r.json()["statut"] == "rejete" and Commande.objects.count() == 0

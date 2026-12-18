@@ -23,7 +23,7 @@
 {% endif %}
 
 {% for b in blocs %}
-{% with commande=b.commande lignes=b.lignes totaux=b.totaux raisons=b.raisons peut_modifier=b.peut_modifier peut_gerer=b.peut_gerer suggestions_clients=b.suggestions_clients %}
+{% with page_courante=b.page_courante commande=b.commande lignes=b.lignes totaux=b.totaux raisons=b.raisons peut_modifier=b.peut_modifier peut_gerer=b.peut_gerer suggestions_clients=b.suggestions_clients %}
 <div class="carte mb-3" id="commande-{{ commande.pk }}" {% if commande.a_verifier %}style="border-color:#f0c36d"{% endif %}>
   <div class="entete">
     <div><a href="{% url 'commande' commande.pk %}" class="fw-semibold">{{ commande.numero }}</a>

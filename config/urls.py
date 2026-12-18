@@ -57,6 +57,7 @@ urlpatterns = [
     path("imports/lots/<int:pk>/forcer/<int:indice>/", imports.forcer, name="lot_forcer"),
 
     # API REST
+    path("api/", imports.api_doc, name="api_doc"),
     path("api/v1/imports/", imports.api_imports, name="api_imports"),
     path("api/v1/imports/<int:pk>/", imports.api_lot, name="api_lot"),
 

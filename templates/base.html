@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block titre %}Ordo ERP{% endblock %} · {{ societe.raison_sociale|default:"Ordo ERP" }}</title>
+<title>{% block titre %}Comptoir{% endblock %} · Comptoir</title>
 <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
 <link rel="stylesheet" href="{% static 'css/erp.css' %}">
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 {% with u=request.user url=request.resolver_match.url_name %}
 <nav class="sidebar">
-  <a class="marque" href="{% url 'tableau_de_bord' %}">Ordo ERP<small>{{ societe.raison_sociale|default:"" }}</small></a>
+  <a class="marque" href="{% url 'tableau_de_bord' %}">Comptoir<small>{{ societe.raison_sociale|default:"" }}</small></a>
   <a class="lien {% if url == 'tableau_de_bord' %}actif{% endif %}" href="{% url 'tableau_de_bord' %}">Tableau de bord</a>
   {% if perms.core.voir_commandes or perms.core.importer_ordo %}
   <div class="titre">Ventes</div>

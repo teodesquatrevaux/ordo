@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titre %}Documentation de l'API{% endblock %}
+{% block fil %}<h1 class="titre-page">Comptoir — documentation de l'API REST</h1>{% endblock %}
+{% block contenu %}
+<div class="carte"><div class="corps">
+<p>Comptoir reçoit les fichiers produits par <strong>Ordo</strong> (format d'import Ordo, voir Import Ordo) par l'API REST suivante.
+Authentification par jeton : en-tête <code>Authorization: Token &lt;jeton&gt;</code>, compte ayant le droit « Import Ordo »
+(compte technique Ordo : <code>ordo-api@demo.test</code>, jetons gérés dans Administration › Jetons API).</p>
+<table class="table table-sm w-auto">
+<thead><tr><th>Méthode</th><th>Adresse</th><th>Rôle</th></tr></thead>
+<tbody>
+<tr><td><code>POST</code></td><td><code>/api/v1/imports/</code></td><td>Importe un fichier : multipart, champ <code>fichier</code>, ou corps brut <code>Content-Type: text/csv</code> (<code>?nom_fichier=</code> facultatif)</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/v1/imports/</code></td><td>50 derniers lots</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/v1/imports/&lt;id&gt;/</code></td><td>Détail d'un lot : commandes, anomalies par ligne, doublons</td></tr>
+</tbody></table>
+<h2 class="h6 mt-4">Codes de réponse</h2>
+<ul>
+<li><code>201</code> : fichier lu, commandes créées en brouillon (les anomalies de ligne ne bloquent jamais) ;</li>
+<li><code>422</code> : fichier illisible (encodage, séparateur, colonnes) — <code>statut: "rejete"</code>, détail dans <code>erreurs</code>, aucune commande créée ;</li>
+<li><code>400</code> : aucun fichier envoyé ; <code>401</code> : jeton absent ou invalide ; <code>403</code> : compte sans le droit « Import Ordo ».</li>
+</ul>
+<h2 class="h6 mt-4">Exemple</h2>
+<pre class="bg-light p-2 rounded small">curl -X POST {{ request.scheme }}://{{ request.get_host }}/api/v1/imports/ \
+  -H "Authorization: Token &lt;jeton&gt;" \
+  -F "fichier=@commandes.csv"</pre>
+<p class="small text-secondary mb-0">Motifs de ligne : <code>ref_inconnue</code>, <code>article_inactif</code>, <code>qte_vide</code>, <code>qte_invalide</code>,
+<code>conditionnement</code>, <code>prix_vide</code>, <code>prix_absent</code>, <code>prix_invalide</code> (à vérifier) ; <code>ecart_prix</code> (alerte).</p>
+</div></div>
+{% endblock %}

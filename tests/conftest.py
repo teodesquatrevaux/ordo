@@ -21,6 +21,7 @@ def base(db, settings, tmp_path):
 
     demo.creer_parametres()
     demo.creer_comptes()
+    demo.creer_jeton_demo()
     admin = Utilisateur.objects.get(email="admin@demo.test")
     demo.creer_catalogue(admin)
     demo.creer_clients()

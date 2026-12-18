@@ -1,7 +1,8 @@
-# Ordo ERP
+# Comptoir
 
-ERP de gestion commerciale pour un petit distributeur français d'instruments de mesure et de contrôle.
-Il reçoit les commandes lues par **Ordo** (fichier CSV ou API REST) et gère la vie de la commande.
+**Comptoir** est l'ERP (gestion commerciale) d'un petit distributeur français d'instruments de mesure et de
+contrôle. Il joue le rôle de l'ERP d'un client d'Ordo : **Ordo**, notre produit, lit les commandes reçues par
+email et produit un fichier au format d'import Ordo, que Comptoir reçoit par fichier CSV ou par API REST.
 
 > **État : lot 1 livré** (articles, clients, commandes, import Ordo écran + API, accusé de réception PDF,
 > rôles et droits, journal d'audit). Le stock (mouvements, corrections), les bons de livraison,
@@ -31,8 +32,9 @@ Mot de passe commun : `demo2026`
 | Magasin | `magasin@demo.test` | consultation articles, clients, commandes ; stock et expéditions (lot 2) |
 | Comptabilité | `compta@demo.test` | consultation ; factures et règlements (lot 3) |
 
-Compte technique pour l'API : `ordo-api@demo.test`, jeton `0rd0dem0000000000000000000000000000api01`
-(démo uniquement ; à régénérer dans Administration › Jetons API).
+Compte technique Ordo pour l'API : `ordo-api@demo.test`. Son jeton de démo,
+`0rd0dem0000000000000000000000000000api01`, est créé **uniquement** par le script de données de démo
+(`init_demo`, pas avec `--sans-donnees`). L'administrateur le régénère ou le révoque dans Administration › Jetons API.
 
 Les droits de chaque rôle se modifient dans Administration › Droits par rôle.
 
@@ -58,9 +60,11 @@ numero_commande_client;client;date_commande;date_livraison;ligne;reference;desig
 260311;Atelier Martin Précision (fictif);2026-12-14;2026-12-21;1;18003;Pied à coulisse 150 mm;5;21,8000
 ```
 
-- Une ligne par article, regroupées par `numero_commande_client` (sans numéro : regroupement par client et date).
+- Une ligne par article, regroupées par `numero_commande_client`. Sans numéro : regroupement par client et date
+  **à l'intérieur du même fichier**, et aucun contrôle de doublon n'est possible pour ces commandes (avertissement affiché).
 - Dates `AAAA-MM-JJ` (format Ordo) ou `JJ/MM/AAAA`. Lignes entièrement vides ignorées.
-- **Le fichier n'est rejeté que s'il est illisible** (encodage, séparateur, colonne manquante). Toute autre anomalie
+- **Le fichier n'est rejeté que s'il est illisible** : encodage, séparateur, colonne manquante, ou ligne dont le
+  nombre de colonnes ne correspond pas à l'en-tête (mauvais séparateur, « ; » non protégé). Toute autre anomalie
   crée la ligne en statut « à vérifier », surlignée et corrigeable.
 
 ### Règles appliquées
@@ -100,6 +104,8 @@ depuis l'écran Import Ordo :
 Régénérer : `python tests/generer_fixtures.py`.
 
 ## API REST
+
+Documentation dans l'application : <http://localhost:8000/api/> (« Comptoir — documentation de l'API REST »).
 
 Authentification par jeton : en-tête `Authorization: Token <jeton>`. Le compte doit avoir le droit « Import Ordo ».
 
@@ -178,10 +184,10 @@ Validés le 18/12/2026 :
 - export comptable CSV (pas de FEC) ;
 - dépôt unique, sans lots ni n° de série, en euros.
 
-Choix pris pendant le lot 1, à valider :
+Choix pris pendant le lot 1, validés le 18/12/2026 :
 - **désignation** : sur la commande et l'AR, c'est la désignation du catalogue qui fait foi. Celle reçue d'Ordo est
   conservée et affichée dans le formulaire de correction ;
-- **commande sans n° client** : regroupée par client + date de commande, avec un avertissement ;
+- **commande sans n° client** : regroupée par client + date de commande à l'intérieur du fichier, sans contrôle de doublon possible ;
 - **réimport du même fichier** : signalé (empreinte SHA-256) en plus du contrôle des doublons ;
 - **AR d'un brouillon** : possible, marqué « PROJET » ;
 - **« Repasser en brouillon »** : possible tant que la commande n'est pas en préparation (libère les réservations).
@@ -198,9 +204,15 @@ Choix pris pendant le lot 1, à valider :
 | `imports/` | import Ordo : lecture CSV, rapprochement, lots, écran de contrôle, API |
 | `templates/` | interface (Django + Bootstrap + htmx, sans CDN) et gabarits PDF (WeasyPrint) |
 
+Prix unitaires : 2 décimales, ou jusqu'à 4 seulement si elles sont utiles (28,0250 s'affiche 28,025 : c'est la valeur
+exacte utilisée dans le calcul du montant).
+
 Le journal d'audit suit automatiquement, champ par champ, les commandes et leurs lignes, les articles (prix), les
-remises et alias clients et le stock. Pour chaque modification, il enregistre qui, quand et d'où (écran, API,
-import, script).
+remises et alias clients et le stock. Pour chaque modification, il enregistre qui, quand et d'où (écran,
+import Ordo, API Ordo, script).
+
+Exploitation : les erreurs 500 sont journalisées avec leur trace dans `docker compose logs web`. Le moteur PDF est
+chauffé au démarrage de gunicorn (`--preload`), avant la création des workers.
 
 ## Feuille de route
 

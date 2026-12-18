@@ -142,9 +142,16 @@ def lire_fichier(contenu: bytes):
 
     commandes = {}
     ordre = []
+    lignes_mal_formees = []
+    besoin = max(idx.values()) + 1
     for n, cellules in enumerate(lecteur, start=2):
         if not any((c or "").strip() for c in cellules):
             continue  # ligne entièrement vide : ignorée
+        # Structure de la ligne : trop peu de colonnes (mauvais séparateur) ou trop de valeurs
+        # (« ; » non protégé dans une désignation) décaleraient les champs : le fichier est illisible.
+        if len(cellules) < besoin or any((c or "").strip() for c in cellules[len(entete):]):
+            lignes_mal_formees.append(n)
+            continue
         row = {c: (cellules[i] if i < len(cellules) else "") for c, i in idx.items()}
         numero = row["numero_commande_client"].strip()
         client = row["client"].strip()
@@ -158,7 +165,8 @@ def lire_fichier(contenu: bytes):
                 except ValueError as e:
                     cmd.avertissements.append(f"Ligne {n} : {e}.")
             if not numero:
-                cmd.avertissements.append("Pas de numéro de commande client.")
+                cmd.avertissements.append("Pas de numéro de commande client : lignes regroupées par client et date à l'intérieur de ce fichier ; "
+                                            "aucun contrôle de doublon possible pour cette commande.")
             if not client:
                 cmd.avertissements.append("Nom du client absent.")
             commandes[cle] = cmd
@@ -168,6 +176,10 @@ def lire_fichier(contenu: bytes):
             cmd.avertissements.append(f"Ligne {n} : client « {client} » différent de « {cmd.client} » pour la même commande.")
         cmd.lignes.append(lire_ligne(n, row))
 
+    if lignes_mal_formees:
+        exemples = ", ".join(str(n) for n in lignes_mal_formees[:5]) + ("…" if len(lignes_mal_formees) > 5 else "")
+        raise FichierIllisible([f"{len(lignes_mal_formees)} ligne(s) n'ont pas les {len(entete)} colonnes de l'en-tête "
+                                f"(lignes {exemples}) : séparateur « ; » attendu, ou « ; » non protégé dans un champ."])
     if not ordre:
         raise FichierIllisible(["Aucune ligne de commande dans le fichier."])
     return [commandes[c] for c in ordre], avertissements

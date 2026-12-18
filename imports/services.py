@@ -90,7 +90,7 @@ def importer(contenu: bytes, nom_fichier: str, utilisateur=None, source="ecran")
     debut = time.monotonic()
     origine = "ordo_api" if source == "api" else "ordo_ecran"
     empreinte = hashlib.sha256(contenu).hexdigest()
-    with contexte_audit(utilisateur=utilisateur, origine="API" if source == "api" else "import"), transaction.atomic():
+    with contexte_audit(utilisateur=utilisateur, origine="API Ordo" if source == "api" else "import Ordo"), transaction.atomic():
         lot = LotImport(numero=Sequence.suivant("IMP"), source=source, utilisateur=utilisateur,
                         nom_fichier=nom_fichier[:255] or "import.csv", empreinte=empreinte)
         lot.fichier.save(f"{lot.numero}.csv", ContentFile(contenu), save=False)

@@ -157,6 +157,11 @@ def forcer(request, pk, indice):
     return redirect("lot", pk=pk)
 
 
+@droit("importer_ordo", "administrer")
+def api_doc(request):
+    return render(request, "api_doc.html")
+
+
 # --- API REST ---------------------------------------------------------------------------------------------------
 
 class CSVBrutParser(BaseParser):

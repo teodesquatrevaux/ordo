@@ -174,7 +174,7 @@ def test_prix_vide_applique_le_tarif_client(fichier, adv):
     assert "prix_vide" in l.motifs and l.a_verifier
     assert lignes["M2/30"].motifs == []
     # sans n° de commande client : la commande est créée quand même
-    assert cmd.ref_client == "" and "Pas de numéro de commande client." in cmd.commentaire
+    assert cmd.ref_client == "" and "aucun contrôle de doublon possible" in cmd.commentaire
     # une fois revue par l'ADV, la ligne est valide
     ventes.controler_ligne(l)
     assert l.motifs == []
@@ -271,6 +271,8 @@ def test_quantite_illisible(adv):
     ("numero_commande_client;client;reference;quantite\r\n1;A;B;1\r\n".encode(), "manquante"),
     (("\ufeff" + ENTETE + "\r\n1;Café Été;2026-12-18;;1;18003;x;1;1\r\n").encode("latin-1", "replace"), "Encodage"),
     (("\ufeff" + ENTETE + "\r\n;;;;;;;;\r\n").encode("utf-8"), "Aucune ligne"),
+    (("\ufeff" + ENTETE + "\r\n260311,Atelier Martin,2026-12-14,,1,18003,Pied,5,21.80\r\n").encode("utf-8"), "colonnes de l'en-tête"),
+    (("\ufeff" + ENTETE + "\r\n260311;Atelier Martin;2026-12-14;;1;18003;Pied; 150 mm;5;21,80\r\n").encode("utf-8"), "colonnes de l'en-tête"),
 ])
 def test_fichier_illisible_rejete(adv, contenu, message):
     lot = importer(contenu, "mauvais.csv", adv)
