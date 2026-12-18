@@ -12,6 +12,22 @@
   <div class="col-md-3"><div class="carte kpi" {% if nb_ruptures %}style="border-color:#dc3545"{% endif %}><div class="valeur {% if nb_ruptures %}text-danger{% endif %}">{{ nb_ruptures }}</div><div class="libelle">Ruptures de stock ({{ alertes_stock|length }} sous le seuil)</div></div></div>
   {% endif %}
 </div>
+{% if ca_semaines %}
+<div class="carte mb-3"><div class="entete"><strong>Chiffre d'affaires facturé HT par semaine</strong><span class="small text-secondary">8 dernières semaines, avoirs déduits</span></div>
+  <div class="corps d-flex align-items-end gap-3" style="height:150px">
+    {% for s in ca_semaines %}<div class="flex-fill text-center d-flex flex-column justify-content-end h-100" title="Semaine du {{ s.debut|date:'d/m' }} : {{ s.ca|euros }}">
+      <div class="small text-secondary mb-1">{{ s.ca|montant:0 }}&nbsp;€</div>
+      <div style="height:{{ s.pct }}%;min-height:2px;background:#2c6db3;border-radius:3px 3px 0 0"></div>
+      <div class="small text-secondary mt-1">{{ s.debut|date:"d/m" }}</div></div>{% endfor %}
+  </div></div>
+{% endif %}
+{% if achats %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><a class="lien-discret" href="{% url 'cfs' %}?retard=1"><div class="carte kpi" {% if cf_en_retard %}style="border-color:#dc3545"{% endif %}><div class="valeur {% if cf_en_retard %}text-danger{% endif %}">{{ cf_en_retard|length }}</div><div class="libelle">Commandes fournisseurs en retard</div></div></a></div>
+  <div class="col-md-4"><a class="lien-discret" href="{% url 'cfs' %}"><div class="carte kpi"><div class="valeur">{{ receptions_attendues|length }}</div><div class="libelle">Réceptions attendues sous 7 jours</div></div></a></div>
+  <div class="col-md-4"><a class="lien-discret" href="{% url 'propositions' %}"><div class="carte kpi"><div class="valeur">{{ nb_propositions }}</div><div class="libelle">Articles à réapprovisionner (propositions)</div></div></a></div>
+</div>
+{% endif %}
 {% if logistique %}
 <div class="row g-3 mb-3">
   <div class="col-md-3"><a class="lien-discret" href="{% url 'a_expedier' %}"><div class="carte kpi"><div class="valeur">{{ nb_a_expedier }}</div><div class="libelle">Commandes prêtes à expédier (tout ou partie)</div></div></a></div>
@@ -22,7 +38,7 @@
 {% endif %}
 {% if facturation %}
 <div class="row g-3 mb-3">
-  <div class="col-md-4"><a class="lien-discret" href="{% url 'factures' %}?du={{ aujourd_hui|date:'Y-m' }}-01"><div class="carte kpi"><div class="valeur">{{ ca_mois|euros }}</div><div class="libelle">Chiffre d'affaires facturé du mois (HT, avoirs déduits)</div></div></a></div>
+  <div class="col-md-4"><a class="lien-discret" href="{% url 'factures' %}?du={{ aujourd_hui|date:'Y-m' }}-01"><div class="carte kpi"><div class="valeur">{{ ca_mois|euros }}</div><div class="libelle">Chiffre d'affaires facturé du mois (HT, avoirs déduits) · mois précédent {{ ca_mois_precedent|euros }}</div></div></a></div>
   <div class="col-md-4"><a class="lien-discret" href="{% url 'impayes' %}?retard=1"><div class="carte kpi" {% if factures_en_retard %}style="border-color:#dc3545"{% endif %}><div class="valeur {% if factures_en_retard %}text-danger{% endif %}">{{ montant_retard|euros }}</div><div class="libelle">Factures en retard de paiement : {{ factures_en_retard|length }} (TTC)</div></div></a></div>
   <div class="col-md-4"><a class="lien-discret" href="{% url 'a_facturer' %}"><div class="carte kpi"><div class="valeur">{{ nb_bl_a_facturer }}</div><div class="libelle">BL expédiés à facturer</div></div></a></div>
 </div>

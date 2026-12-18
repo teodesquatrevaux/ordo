@@ -1,0 +1,23 @@
+{% extends "pdf/base_pdf.html" %}{% load erp %}
+{% block corps %}
+{% if cf.statut == 'brouillon' %}<div class="projet">BROUILLON</div>{% endif %}
+<div class="entete">
+  <div class="emetteur">
+    {% if societe.logo %}<img src="file://{{ societe.logo.path }}" alt="">{% endif %}
+    <div class="nom">{{ societe.raison_sociale }}</div>
+    <div>{{ societe.adresse }}<br>{{ societe.code_postal }} {{ societe.ville }}</div>
+    <div>{% if societe.telephone %}Tél. {{ societe.telephone }}{% endif %}{% if societe.email %} · {{ societe.email }}{% endif %}</div>
+  </div>
+  <div class="titre-doc"><h1>Bon de commande</h1><div><strong>N° {{ cf.numero }}</strong></div><div>Date : {{ cf.date_commande|date:"d/m/Y"|default:"—" }}</div>
+    <div>Livraison souhaitée : <strong>{{ cf.date_prevue|date:"d/m/Y"|default:"—" }}</strong></div></div>
+</div>
+<div class="bloc-adresses">
+  <div class="adresse"><div class="lib">Fournisseur</div><strong>{{ cf.fournisseur.raison_sociale }}</strong><br>{{ cf.fournisseur.adresse }}<br>{{ cf.fournisseur.contact }} {{ cf.fournisseur.email }}</div>
+  <div class="adresse"><div class="lib">Livrer à</div><strong>{{ societe.raison_sociale }}</strong><br>{{ societe.adresse }}<br>{{ societe.code_postal }} {{ societe.ville }}</div>
+</div>
+<table class="lignes"><thead><tr><th>Votre réf.</th><th>Notre réf.</th><th>Désignation</th><th class="num">Qté</th><th class="num">PU HT</th><th class="num">Montant HT</th></tr></thead>
+<tbody>{% for l in lignes %}<tr><td>{{ l.ref_fournisseur }}</td><td>{{ l.article.ref }}</td><td>{{ l.designation }}</td><td class="num">{{ l.quantite }}</td><td class="num">{{ l.prix_achat_ht|prix }}</td><td class="num">{{ l.montant_ht|euros }}</td></tr>{% endfor %}</tbody></table>
+<table class="totaux"><tr class="ttc"><td>Total HT</td><td class="num">{{ cf.total_ht|euros }}</td></tr></table>
+{% if cf.commentaire %}<p style="margin-top:4mm">{{ cf.commentaire }}</p>{% endif %}
+<div class="mentions"><p>Merci de rappeler notre n° de commande sur votre bon de livraison et votre facture. Conditions : {{ cf.fournisseur.conditions|default:"selon accord" }}.</p></div>
+{% endblock %}

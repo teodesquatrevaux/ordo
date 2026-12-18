@@ -3,9 +3,10 @@
 {% block fil %}<h1 class="titre-page">Fournisseurs</h1>{% endblock %}
 {% block contenu %}
 <div class="carte">
-  <div class="entete"><span class="text-secondary small">Les commandes fournisseurs et réceptions arrivent avec le module Achats (lot 4).</span>{% if perms.core.gerer_articles or perms.core.gerer_achats %}<a class="btn btn-sm btn-primary" href="{% url 'fournisseur_creer' %}">Nouveau fournisseur</a>{% endif %}</div>
-  <table class="table table-hover"><thead><tr><th>Code</th><th>Raison sociale</th><th>Contact</th><th>Email</th><th class="num">Délai</th><th class="num">Articles</th></tr></thead><tbody>
-  {% for f in fournisseurs %}<tr><td class="ref">{{ f.code }}</td><td>{% if perms.core.gerer_articles or perms.core.gerer_achats %}<a href="{% url 'fournisseur' f.pk %}">{{ f }}</a>{% else %}{{ f }}{% endif %}</td><td>{{ f.contact }}</td><td>{{ f.email }}</td><td class="num">{{ f.delai_jours }} j</td><td class="num"><a href="{% url 'articles' %}?fournisseur={{ f.pk }}">{{ f.nb_articles }}</a></td></tr>{% endfor %}
+  <div class="entete"><span>{% if perms.core.voir_achats %}<a class="small" href="{% url 'cfs' %}">Commandes fournisseurs</a>{% endif %}</span>{% if perms.core.gerer_articles or perms.core.gerer_achats %}<a class="btn btn-sm btn-primary" href="{% url 'fournisseur_creer' %}">Nouveau fournisseur</a>{% endif %}</div>
+  <table class="table table-hover"><thead><tr><th>Code</th><th>Raison sociale</th><th>Contact</th><th>Email</th><th class="num">Délai</th><th class="num">Articles</th><th></th></tr></thead><tbody>
+  {% for f in fournisseurs %}<tr><td class="ref">{{ f.code }}</td><td>{% if perms.core.gerer_articles or perms.core.gerer_achats %}<a href="{% url 'fournisseur' f.pk %}">{{ f }}</a>{% else %}{{ f }}{% endif %}</td><td>{{ f.contact }}</td><td>{{ f.email }}</td><td class="num">{{ f.delai_jours }} j</td><td class="num"><a href="{% url 'articles' %}?fournisseur={{ f.pk }}">{{ f.nb_articles }}</a></td>
+    <td class="text-end">{% if perms.core.voir_achats %}<a class="small" href="{% url 'cfs' %}?fournisseur={{ f.pk }}">Commandes</a>{% endif %}</td></tr>{% endfor %}
   </tbody></table>
 </div>
 {% endblock %}

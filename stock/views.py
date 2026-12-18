@@ -31,8 +31,14 @@ def etat(request):
     tri = f.get("tri") if f.get("tri") in {"ref", "-ref", "disponible", "-disponible", "physique", "-physique"} else "ref"
     qs = qs.order_by(tri)
     valeur = sum((a.physique or 0) * (a.prix_achat_ht or 0) for a in qs)
-    return render(request, "stock/etat.html", {"page": paginer(request, qs, 100), "familles": Famille.objects.all(),
-                                               "alerte": alerte, "valeur": valeur})
+    from achats.services import a_recevoir_par_article, manques_par_article
+    page = paginer(request, qs, 100)
+    recevoir, manques = a_recevoir_par_article(), manques_par_article()
+    for a in page:
+        a.a_recevoir = recevoir.get(a.id, 0)
+        a.manque = manques.get(a.id, 0)
+        a.previsionnel = (a.disponible or 0) - a.manque + a.a_recevoir
+    return render(request, "stock/etat.html", {"page": page, "familles": Famille.objects.all(), "alerte": alerte, "valeur": valeur})
 
 
 @droit("voir_stock")
@@ -76,8 +82,13 @@ def fiche(request, pk):
     attente = (LigneCommande.objects.filter(article=article, commande__statut__in=STATUTS_OUVERTS)
                .select_related("commande", "commande__client").order_by("commande__date_livraison", "commande_id"))
     attente = [l for l in attente if l.reliquat > 0]
+    from achats.models import CommandeFournisseur, LigneCF
+    achats = (LigneCF.objects.filter(article=article, cf__statut__in=CommandeFournisseur.OUVERTS)
+              .select_related("cf", "cf__fournisseur").order_by("cf__date_prevue"))
+    achats = [l for l in achats if l.reste]
     return render(request, "stock/fiche.html", {"article": article, "mouvements": mouvements, "attente": attente,
-                                                "besoin": sum(l.reliquat for l in attente)})
+                                                "besoin": sum(l.reliquat for l in attente), "achats": achats,
+                                                "a_recevoir": sum(l.reste for l in achats)})
 
 
 @droit("voir_stock")

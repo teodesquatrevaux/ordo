@@ -28,6 +28,9 @@ AUDITES = {
     "expeditions.LigneBL": set(),
     "facturation.Facture": {"cree_le", "details_tva"},
     "facturation.Reglement": {"saisi_le"},
+    "achats.CommandeFournisseur": {"cree_le"},
+    "achats.LigneCF": set(),
+    "achats.Reception": {"cree_le"},
 }
 
 

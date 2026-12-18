@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titre %}Nouvelle commande fournisseur{% endblock %}
+{% block fil %}<a href="{% url 'cfs' %}" class="text-secondary small">Achats</a> / <h1 class="titre-page d-inline">Nouvelle commande fournisseur</h1>{% endblock %}
+{% block contenu %}
+<div class="carte"><div class="corps"><form method="post" class="d-flex gap-2 align-items-end">{% csrf_token %}
+  <div><label class="form-label">Fournisseur</label><select class="form-select" name="fournisseur" style="width:320px">{% for f in fournisseurs %}<option value="{{ f.pk }}">{{ f }} (délai {{ f.delai_jours }} j)</option>{% endfor %}</select></div>
+  <button class="btn btn-primary">Créer le brouillon</button></form>
+  <p class="small text-secondary mt-3 mb-0">Astuce : les <a href="{% url 'propositions' %}">propositions de réassort</a> préparent la commande à partir des seuils d'alerte et des manques clients.</p>
+</div></div>
+{% endblock %}

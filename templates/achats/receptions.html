@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titre %}Réceptions{% endblock %}
+{% block fil %}<h1 class="titre-page">Réceptions fournisseurs</h1>{% endblock %}
+{% block contenu %}
+<div class="carte"><table class="table table-hover"><thead><tr><th>N°</th><th>Date</th><th>Commande</th><th>Fournisseur</th><th>BL fournisseur</th><th class="num">Lignes</th><th>Par</th></tr></thead><tbody>
+{% for r in page %}<tr><td>{{ r.numero }}</td><td>{{ r.date|date:"d/m/Y" }}</td><td><a href="{% url 'cf' r.cf_id %}">{{ r.cf.numero }}</a></td><td>{{ r.cf.fournisseur }}</td><td class="small">{{ r.bl_fournisseur }}</td><td class="num">{{ r.lignes.all|length }}</td><td class="small">{{ r.utilisateur|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="7" class="text-secondary">Aucune réception.</td></tr>{% endfor %}</tbody></table>
+{% include "_pagination.html" %}</div>
+{% endblock %}

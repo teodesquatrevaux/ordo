@@ -3,6 +3,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, re_path
 from django.views.static import serve
 
+from achats import views as achats
 from catalogue import views as catalogue
 from expeditions import views as expeditions
 from facturation import views as facturation
@@ -62,6 +63,14 @@ urlpatterns = [
     path("expeditions/bl/<int:pk>/pdf/", expeditions.pdf, name="bl_pdf"),
     path("expeditions/commandes/<int:commande_pk>/bl/", expeditions.creer, name="bl_creer"),
     path("commandes/<int:commande_pk>/solder/", expeditions.solder, name="commande_solder"),
+
+    # Achats
+    path("achats/", achats.liste, name="cfs"),
+    path("achats/nouvelle/", achats.creer, name="cf_creer"),
+    path("achats/propositions/", achats.propositions, name="propositions"),
+    path("achats/receptions/", achats.receptions, name="receptions"),
+    path("achats/<int:pk>/", achats.fiche, name="cf"),
+    path("achats/<int:pk>/pdf/", achats.pdf, name="cf_pdf"),
 
     # Facturation
     path("facturation/a-facturer/", facturation.a_facturer, name="a_facturer"),

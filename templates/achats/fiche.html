@@ -1,0 +1,70 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}{{ cf.numero }}{% endblock %}
+{% block fil %}<a href="{% url 'cfs' %}" class="text-secondary small">Achats</a> / <h1 class="titre-page d-inline">{{ cf.numero }}</h1> <span class="text-secondary">· {{ cf.fournisseur }}</span>{% endblock %}
+{% block contenu %}
+<div class="carte mb-3">
+  <div class="entete">
+    <div><span class="badge {% if cf.statut == 'brouillon' %}text-bg-secondary{% elif cf.statut == 'recue' or cf.statut == 'soldee' %}text-bg-success{% elif cf.statut == 'annulee' %}text-bg-dark{% elif cf.en_retard %}text-bg-danger{% else %}text-bg-primary{% endif %}">{{ cf.get_statut_display }}{% if cf.en_retard %} · en retard{% endif %}</span>
+      {% if cf.date_commande %}<span class="ms-2">commandée le {{ cf.date_commande|date:"d/m/Y" }} · réception prévue le {{ cf.date_prevue|date:"d/m/Y" }}</span>{% endif %}
+      <span class="small text-secondary ms-2">{{ cf.fournisseur.contact }} {{ cf.fournisseur.email }}</span></div>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'cf_pdf' cf.pk %}" target="_blank">Bon de commande (PDF)</a>
+  </div>
+  <form method="post" id="form-reception">{% csrf_token %}<input type="hidden" name="action" value="recevoir">
+  <table class="table table-sm-plus">
+    <thead><tr><th>Réf.</th><th>Réf. fournisseur</th><th>Désignation</th><th class="num">Commandé</th><th class="num">Reçu</th><th class="num">Reste</th><th class="num">PU achat HT</th><th class="num">Montant HT</th>
+      {% if peut and cf.ouverte %}<th class="num" style="width:8rem">Reçu ce jour</th>{% endif %}{% if peut and cf.modifiable %}<th></th>{% endif %}</tr></thead>
+    <tbody>{% for l in lignes %}<tr><td><a class="ref" href="{% url 'stock_article' l.article_id %}">{{ l.article.ref }}</a></td><td class="ref small">{{ l.ref_fournisseur }}</td><td>{{ l.designation|truncatechars:60 }}</td>
+      <td class="num">{{ l.quantite }}</td><td class="num">{{ l.qte_recue }}</td><td class="num {% if l.reste %}fw-semibold{% endif %}">{{ l.reste }}{% if l.qte_soldee %}<div class="small text-secondary">abandonné {{ l.qte_soldee }}</div>{% endif %}</td>
+      <td class="num">{{ l.prix_achat_ht|prix }}</td><td class="num">{{ l.montant_ht|euros }}</td>
+      {% if peut and cf.ouverte %}<td class="num"><input class="form-control form-control-sm text-end ms-auto" style="max-width:6rem" type="number" min="0" max="{{ l.reste }}" name="r-{{ l.pk }}" value="{{ l.reste }}" {% if not l.reste %}disabled{% endif %}></td>{% endif %}
+      {% if peut and cf.modifiable %}<td class="text-end"><button class="btn btn-sm btn-outline-danger py-0" form="sup-{{ l.pk }}">×</button></td>{% endif %}</tr>
+    {% empty %}<tr><td colspan="9" class="text-secondary">Aucune ligne.</td></tr>{% endfor %}</tbody>
+  </table>
+  <div class="d-flex justify-content-end border-top px-5 py-2"><span class="me-3 text-secondary">Total HT</span><strong>{{ cf.total_ht|euros }}</strong></div>
+  {% if peut and cf.ouverte %}
+  <div class="row g-2 align-items-end px-3 py-2 border-top bg-light">
+    <div class="col-md-2"><label class="form-label">Date de réception</label><input class="form-control form-control-sm" type="date" name="date" value="{{ aujourd_hui|date:'Y-m-d' }}" max="{{ aujourd_hui|date:'Y-m-d' }}"></div>
+    <div class="col-md-3"><label class="form-label">N° BL du fournisseur</label><input class="form-control form-control-sm" name="bl_fournisseur"></div>
+    <div class="col-md-4"><label class="form-label">Commentaire</label><input class="form-control form-control-sm" name="commentaire_reception" placeholder="ex. carton abîmé, colis 2/2"></div>
+    <div class="col-md-3"><button class="btn btn-success w-100">Enregistrer la réception (entrée en stock)</button></div>
+    <div class="col-12 form-text">Les quantités reçues entrent en stock et sont réservées automatiquement pour les commandes clients en attente. Le prix d'achat de l'article est mis à jour avec celui de la commande.</div>
+  </div>
+  {% endif %}
+  </form>
+  {% for l in lignes %}<form id="sup-{{ l.pk }}" method="post" class="d-none">{% csrf_token %}<input type="hidden" name="action" value="supprimer_ligne"><input type="hidden" name="ligne" value="{{ l.pk }}"></form>{% endfor %}
+  {% if peut and cf.modifiable %}
+  <form method="post" class="row g-2 align-items-end px-3 py-2 border-top bg-light">{% csrf_token %}<input type="hidden" name="action" value="ajouter">
+    <div class="col-md-5"><label class="form-label">Article</label><input class="form-control form-control-sm" name="article_ref" list="liste-articles" autocomplete="off" required></div>
+    <div class="col-md-2"><label class="form-label">Quantité</label><input class="form-control form-control-sm" type="number" min="1" name="quantite" required></div>
+    <div class="col-md-2"><label class="form-label">PU achat HT (vide = dernier prix)</label><input class="form-control form-control-sm" name="prix" inputmode="decimal"></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-outline-primary">Ajouter</button></div>
+  </form>
+  <form method="post" class="row g-2 align-items-end px-3 py-3 border-top">{% csrf_token %}<input type="hidden" name="action" value="envoyer">
+    <div class="col-md-3"><label class="form-label">Réception prévue (vide = délai fournisseur, {{ cf.fournisseur.delai_jours }} j)</label><input class="form-control form-control-sm" type="date" name="date_prevue"></div>
+    <div class="col-md-6"><label class="form-label">Commentaire imprimé</label><input class="form-control form-control-sm" name="commentaire" value="{{ cf.commentaire }}"></div>
+    <div class="col-md-3"><button class="btn btn-primary w-100">Envoyer la commande</button></div>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="carte mb-3"><div class="entete"><strong>Réceptions</strong></div>
+      <table class="table table-sm"><thead><tr><th>N°</th><th>Date</th><th>BL fournisseur</th><th class="num">Pièces</th><th>Par</th></tr></thead><tbody>
+      {% for r in receptions %}<tr><td>{{ r.numero }}</td><td>{{ r.date|date:"d/m/Y" }}</td><td class="small">{{ r.bl_fournisseur }} {{ r.commentaire }}</td><td class="num">{{ r.lignes.all|length }} ligne(s)</td><td class="small">{{ r.utilisateur|default:"—" }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="text-secondary">Aucune réception.</td></tr>{% endfor %}</tbody></table></div>
+    {% if peut and cf.ouverte %}
+    <div class="carte mb-3"><div class="entete"><strong>Clôturer</strong></div><div class="corps">
+      {% if cf.statut == 'partiellement_recue' %}
+      <form method="post" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="action" value="solder"><input class="form-control form-control-sm" name="motif" placeholder="Motif (ex. article arrêté chez le fournisseur)" required><button class="btn btn-sm btn-outline-warning text-nowrap">Abandonner le reliquat</button></form>
+      {% else %}
+      <form method="post" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="action" value="annuler"><input class="form-control form-control-sm" name="motif" placeholder="Motif de l'annulation" required><button class="btn btn-sm btn-outline-danger text-nowrap">Annuler la commande</button></form>
+      {% endif %}
+    </div></div>
+    {% elif peut and cf.modifiable %}
+    <div class="carte mb-3"><div class="corps"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="annuler"><button class="btn btn-sm btn-outline-danger">Annuler le brouillon</button></form></div></div>
+    {% endif %}
+  </div>
+  <div class="col-lg-6"><div class="carte"><div class="entete"><strong>Historique</strong></div>{% include "_historique.html" %}</div></div>
+</div>
+{% endblock %}

@@ -243,118 +243,7 @@ def creer_clients():
                                       article=Article.objects.get(ref="15405S"))
 
 
-def creer_commandes(adv):
-    """Quelques commandes des trois dernières semaines + un import Ordo à contrôler."""
-    from imports.services import importer
-    from ventes import services as ventes
-    from ventes.models import Commande, LigneCommande
-
-    rng = random.Random(9)
-    aujourd_hui = timezone.localdate()
-    confirmees = []
-    articles = list(Article.objects.filter(actif=True).select_related("stock"))
-    clients = list(Client.objects.all())
-    # une commande plus ancienne, payable comptant : sa facture sera en retard de paiement
-    garage = Client.objects.get(raison_sociale="Garage Technic 38")
-    d = aujourd_hui - datetime.timedelta(days=45)
-    ancienne = Commande.objects.create(client=garage, client_nom_recu=garage.raison_sociale, ref_client=f"GT-{d:%m%d}", date_commande=d,
-                                       date_livraison=d + datetime.timedelta(days=3), adresse_livraison=garage.adresse_livraison,
-                                       adresse_facturation=garage.adresse_facturation, origine="manuelle", cree_par=adv)
-    for n, ref in enumerate(["15625", "469200"], 1):
-        ligne = LigneCommande(commande=ancienne, numero=n, ref_recue=ref, quantite=2)
-        ventes.appliquer_article(ligne, Article.objects.get(ref=ref), garage)
-        ventes.controler_ligne(ligne)
-        ligne.save()
-    ventes.confirmer(ancienne)
-    Commande.objects.filter(pk=ancienne.pk).update(confirmee_le=timezone.make_aware(datetime.datetime.combine(d, datetime.time(9, 0))))
-    confirmees.append((ancienne, d))
-    for k in range(10):
-        client = clients[(k * 4) % len(clients)]
-        d = aujourd_hui - datetime.timedelta(days=21 - k * 2)
-        cmd = Commande.objects.create(
-            client=client, client_nom_recu=client.raison_sociale, ref_client=f"BC-{d:%y%m}-{100 + k}",
-            date_commande=d, date_livraison=d + datetime.timedelta(days=7), adresse_livraison=client.adresse_livraison,
-            adresse_facturation=client.adresse_facturation, origine="manuelle", cree_par=adv,
-        )
-        for n, a in enumerate(rng.sample(articles, rng.randint(2, 5)), 1):
-            q = a.pack_size * rng.randint(1, 3) if a.pack_size > 1 else rng.randint(1, 6)
-            ligne = LigneCommande(commande=cmd, numero=n, ref_recue=a.ref, quantite=q)
-            ventes.appliquer_article(ligne, a, client)
-            ventes.controler_ligne(ligne)
-            ligne.save()
-        if k < 7:
-            ventes.confirmer(cmd)
-            Commande.objects.filter(pk=cmd.pk).update(confirmee_le=timezone.make_aware(datetime.datetime.combine(d, datetime.time(10, 0))))
-            confirmees.append((cmd, d))
-    creer_expeditions(confirmees)
-    # un import Ordo du matin, avec des lignes à contrôler
-    contenu = (
-        "\ufeffnumero_commande_client;client;date_commande;date_livraison;ligne;reference;designation;quantite;prix_unitaire_ht\r\n"
-        f"BC-2026-0457;Mécanique Rousseau SAS (fictif);{aujourd_hui:%Y-%m-%d};;1;16900;Support MBBV avec réglage fin;6;\r\n"
-        f"BC-2026-0457;Mécanique Rousseau SAS (fictif);{aujourd_hui:%Y-%m-%d};;2;MR-PAC-200;Pied à coulisse 200 x 45;12;28,0250\r\n"
-        f"BC-2026-0457;Mécanique Rousseau SAS (fictif);{aujourd_hui:%Y-%m-%d};;3;R17102;réglet inox 200 mm;2;\r\n"
-        f"LDM-9921;Lab. Dubois Métrologie;{aujourd_hui:%Y-%m-%d};{aujourd_hui + datetime.timedelta(days=7):%Y-%m-%d};1;LDM-0412;Pied à coulisse digital grand afficheur;2;62,5600\r\n"
-        f"LDM-9921;Lab. Dubois Métrologie;{aujourd_hui:%Y-%m-%d};{aujourd_hui + datetime.timedelta(days=7):%Y-%m-%d};2;LDM-0420;Pied à coulisse digital PRO;4;80,9600\r\n"
-        f"LDM-9921;Lab. Dubois Métrologie;{aujourd_hui:%Y-%m-%d};{aujourd_hui + datetime.timedelta(days=7):%Y-%m-%d};3;LDM-0599;Mesure roulante 3 m;1;142,0000\r\n"
-    ).encode("utf-8")
-    importer(contenu, "ordo_commandes_du_matin.csv", utilisateur=adv, source="ecran")
-
-
-def creer_expeditions(confirmees):
-    """Historique logistique : 3 commandes expédiées, 1 partiellement (reliquat), 1 BL en préparation,
-    plus un réassort et une correction de stock."""
-    from expeditions import services as exp
-    from stock import services as stock
-    from stock.models import MouvementStock
-
-    magasin = Utilisateur.objects.get(email="magasin@demo.test")
-    with contexte_audit(utilisateur=magasin, origine="script"):
-        from ventes.services import ErreurMetier
-        for i, (cmd, d) in enumerate(confirmees[:6]):
-            try:
-                bl = exp.creer_bl(cmd, magasin)
-            except ErreurMetier:
-                continue  # rien de réservé
-            if i == 4:  # livraison partielle : la moitié de chaque ligne (au moins une pièce sur la première)
-                q = {l.id: l.quantite // 2 for l in bl.lignes.all()}
-                if not any(q.values()):
-                    premiere = bl.lignes.order_by("id").first()
-                    q[premiere.id] = 1
-                exp.modifier_quantites(bl, q)
-            if i == 5:
-                continue  # reste en préparation
-            bl.transporteur = ["Messagerie express", "Enlèvement client", "Transporteur régional"][i % 3]
-            bl.numero_suivi = f"DEMO{d:%m%d}{i:03d}"
-            bl.nb_colis = 1 + i % 2
-            bl.save()
-            exp.expedier(bl, magasin, d + datetime.timedelta(days=2))
-            MouvementStock.objects.filter(document=bl.numero).update(
-                date=timezone.make_aware(datetime.datetime.combine(d + datetime.timedelta(days=2), datetime.time(15, 30))))
-        stock.entree(Article.objects.get(ref="C17705"), 24, magasin, "Réassort fournisseur (démo)")
-        stock.correction(Article.objects.get(ref="K80052"), 60, magasin, "Comptage : boîte abîmée retirée (démo)")
-
-
-def creer_facturation():
-    """Factures des BL expédiés (sauf le dernier, laissé « à facturer »), quelques règlements,
-    une facture comptant en retard et un avoir de geste commercial."""
-    from expeditions.models import BonLivraison
-    from facturation import services as fact
-
-    compta = Utilisateur.objects.get(email="compta@demo.test")
-    aujourd_hui = timezone.localdate()
-    with contexte_audit(utilisateur=compta, origine="script"):
-        bls = list(BonLivraison.objects.filter(statut="expedie").select_related("commande", "commande__client").order_by("date_expedition", "id"))
-        factures = []
-        for bl in bls[:-1]:  # le dernier BL expédié reste « à facturer »
-            f = fact.creer_facture(bl.commande.client, [bl], compta)
-            factures.append(fact.valider(f, compta, min(bl.date_expedition, aujourd_hui)))
-        for f in factures[1:3]:  # deux factures réglées par virement
-            fact.enregistrer_reglement(f, min(f.date_facture + datetime.timedelta(days=8), aujourd_hui), f.total_ttc, "virement",
-                                       f"VIR {f.client_code} {f.numero}", compta)
-        if len(factures) > 3:
-            a = fact.creer_avoir(factures[3], {}, "Geste commercial : retard de livraison", compta,
-                                 geste=("Remise exceptionnelle pour retard de livraison", Decimal("15.00"), Decimal("20.00")))
-            fact.valider(a, compta, aujourd_hui)
+from core.demo_activite import creer_activite, creer_etat_du_jour  # noqa: E402  (historique de 2 mois)
 
 
 @transaction.atomic
@@ -369,6 +258,5 @@ def initialiser(avec_donnees=True):
     with contexte_audit(utilisateur=admin, origine="script"):
         creer_catalogue(admin)
         creer_clients()
-    with contexte_audit(utilisateur=adv, origine="script"):
-        creer_commandes(adv)
-    creer_facturation()
+    creer_activite(jours=60)
+    creer_etat_du_jour()

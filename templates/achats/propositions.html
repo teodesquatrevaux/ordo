@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Propositions de réassort{% endblock %}
+{% block fil %}<a href="{% url 'cfs' %}" class="text-secondary small">Achats</a> / <h1 class="titre-page d-inline">Propositions de réassort</h1>{% endblock %}
+{% block contenu %}
+<p class="small text-secondary">Prévisionnel = disponible − manques des commandes clients + à recevoir (commandes fournisseurs envoyées). Un article est proposé si son prévisionnel passe sous le seuil d'alerte ou si des manques clients ne sont pas couverts ; la quantité remonte le prévisionnel à 2 × le seuil, arrondie au conditionnement.</p>
+{% for fournisseur, lignes in groupes %}
+<form method="post" class="carte mb-3">{% csrf_token %}<input type="hidden" name="fournisseur" value="{{ fournisseur.pk }}">
+  <div class="entete"><strong>{{ fournisseur|default:"Sans fournisseur" }}</strong>{% if fournisseur and perms.core.gerer_achats %}<button class="btn btn-sm btn-primary">Créer la commande (lignes cochées)</button>{% endif %}</div>
+  <table class="table table-sm-plus"><thead><tr><th style="width:2rem"></th><th>Article</th><th class="num">Disponible</th><th class="num">Manques clients</th><th class="num">À recevoir</th><th class="num">Prévisionnel</th><th class="num">Seuil</th><th class="num">Vendu par</th><th class="num" style="width:8rem">À commander</th></tr></thead><tbody>
+  {% for p in lignes %}<tr><td><input class="form-check-input" type="checkbox" name="c-{{ p.article.pk }}" value="1" checked></td>
+    <td><a class="ref" href="{% url 'stock_article' p.article.pk %}">{{ p.article.ref }}</a> <span class="small text-secondary">{{ p.article.designation|truncatechars:50 }}</span></td>
+    <td class="num">{{ p.disponible }}</td><td class="num {% if p.manque %}text-danger{% endif %}">{{ p.manque }}</td><td class="num">{{ p.a_recevoir }}</td><td class="num fw-semibold">{{ p.previsionnel }}</td><td class="num">{{ p.seuil }}</td><td class="num">{{ p.article.pack_size }}</td>
+    <td class="num"><input class="form-control form-control-sm text-end ms-auto" style="max-width:6rem" type="number" min="0" name="q-{{ p.article.pk }}" value="{{ p.quantite }}"></td></tr>{% endfor %}
+  </tbody></table>
+</form>
+{% empty %}<div class="carte corps text-secondary">Aucun réassort nécessaire : le stock prévisionnel couvre les seuils et les commandes.</div>{% endfor %}
+{% endblock %}

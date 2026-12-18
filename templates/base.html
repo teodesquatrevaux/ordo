@@ -18,11 +18,14 @@
   {% if perms.core.importer_ordo %}<a class="lien {% if url == 'imports' or url == 'lot' %}actif{% endif %}" href="{% url 'imports' %}">Import Ordo</a>
   <a class="lien {% if url == 'imports_historique' %}actif{% endif %}" href="{% url 'imports_historique' %}">Historique des imports</a>{% endif %}
   {% endif %}
-  {% if perms.core.voir_stock or perms.core.gerer_expeditions %}
+  {% if perms.core.voir_stock or perms.core.gerer_expeditions or perms.core.voir_achats %}
   <div class="titre">Logistique</div>
   {% if perms.core.gerer_expeditions or perms.core.voir_commandes %}<a class="lien {% if url == 'a_expedier' %}actif{% endif %}" href="{% url 'a_expedier' %}">À expédier</a>
   <a class="lien {% if url == 'bls' or url == 'bl' %}actif{% endif %}" href="{% url 'bls' %}">Bons de livraison</a>
   <a class="lien {% if url == 'reliquats' %}actif{% endif %}" href="{% url 'reliquats' %}">Reliquats</a>{% endif %}
+  {% if perms.core.voir_achats %}<a class="lien {% if url == 'cfs' or url == 'cf' or url == 'cf_creer' %}actif{% endif %}" href="{% url 'cfs' %}">Commandes fournisseurs</a>
+  <a class="lien {% if url == 'propositions' %}actif{% endif %}" href="{% url 'propositions' %}">Propositions de réassort</a>
+  <a class="lien {% if url == 'receptions' %}actif{% endif %}" href="{% url 'receptions' %}">Réceptions</a>{% endif %}
   {% if perms.core.voir_stock %}<a class="lien {% if url == 'stock' or url == 'stock_article' %}actif{% endif %}" href="{% url 'stock' %}">Stock</a>
   <a class="lien {% if url == 'mouvements' %}actif{% endif %}" href="{% url 'mouvements' %}">Mouvements de stock</a>{% endif %}
   {% endif %}

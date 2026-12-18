@@ -4,9 +4,10 @@
 contrôle. Il joue le rôle de l'ERP d'un client d'Ordo : **Ordo**, notre produit, lit les commandes reçues par
 email et produit un fichier au format d'import Ordo, que Comptoir reçoit par fichier CSV ou par API REST.
 
-> **État : lots 1, 2 et 3 livrés.** Articles, clients, commandes, import Ordo (écran + API), accusé de réception
-> PDF, rôles et droits, journal d'audit ; stock et expéditions (BL, partiels, reliquats) ; facturation (factures et
-> avoirs PDF, règlements, impayés, export comptable CSV). Achats et réceptions (lot 4) à venir.
+> **État : lots 1 à 4 livrés.** Articles, clients, commandes, import Ordo (écran + API), accusé de réception PDF,
+> rôles et droits, journal d'audit ; stock et expéditions ; facturation (factures, avoirs, règlements, impayés, export
+> comptable) ; achats (commandes fournisseurs, réceptions, propositions de réassort) ; tableau de bord complet ;
+> deux mois d'historique de démonstration.
 
 ## Installation
 
@@ -29,7 +30,7 @@ Mot de passe commun : `demo2026`
 |---|---|---|
 | Administrateur | `admin@demo.test` | tout, dont utilisateurs, droits, société, jetons API |
 | ADV | `adv@demo.test` | articles, clients, commandes, import Ordo, forcer un doublon |
-| Magasin | `magasin@demo.test` | stock (entrées, sorties, corrections), bons de livraison ; consultation articles, clients, commandes |
+| Magasin | `magasin@demo.test` | stock, bons de livraison, achats et réceptions ; consultation articles, clients, commandes |
 | Comptabilité | `compta@demo.test` | factures, avoirs, règlements, impayés, export comptable ; consultation commandes |
 
 Compte technique Ordo pour l'API : `ordo-api@demo.test`. Son jeton de démo,
@@ -45,10 +46,19 @@ Les droits de chaque rôle se modifient dans Administration › Droits par rôle
   Prix, fournisseurs et stocks inventés.
 - 15 clients : les 10 clients des commandes de démo d'Ordo + 5 autres (industriels, ateliers, revendeurs),
   avec adresses, contacts, remises, références propres et noms alternatifs.
-- 3 fournisseurs, 10 commandes manuelles des trois dernières semaines (3 expédiées, 1 partiellement avec reliquat,
-  1 BL en préparation, d'autres en attente de stock), 1 import Ordo à contrôler, un réassort et une correction de stock.
-- Facturation : 4 factures (2 réglées, 1 non échue, 1 au comptant **en retard**), 1 avoir de geste commercial,
-  1 BL expédié laissé « à facturer ».
+- 3 fournisseurs.
+- **Deux mois d'activité simulée** (jours ouvrés), générée par les règles de l'application elles-mêmes : une centaine
+  de commandes (dont plus de 40 % reçues d'Ordo par fichier ou par API, validées sur l'écran de contrôle), expéditions
+  complètes et partielles, une facture par BL, règlements à échéance (un client ne paie pas, un autre paie avec
+  20 jours de retard), avoirs de retour avec remise en stock, réassort hebdomadaire auprès des fournisseurs à partir des
+  propositions, réceptions (parfois partielles), comptages tournants. Les dates des documents, mouvements et entrées
+  du journal d'audit sont celles du jour simulé.
+- **La situation de ce matin** : un import Ordo à contrôler (client reconnu par nom alternatif, référence client,
+  référence inconnue, conditionnement, prix vide), un BL en préparation, un BL expédié à facturer, une commande saisie
+  prête à expédier, une commande en retard de livraison, une commande fournisseur en retard, des factures en retard
+  de paiement.
+
+L'initialisation prend environ 30 secondes au premier démarrage.
 
 Une base créée avant les lots 2 et 3 garde ses données (les migrations s'appliquent au démarrage) mais n'a pas cet
 historique logistique ; pour repartir des données de démo complètes : `docker compose down -v && docker compose up --build`
@@ -227,6 +237,29 @@ Dépôt unique. **Disponible = physique − réservé.**
   Administration › Société. Chaque export est contrôlé équilibré, les pièces sont marquées exportées (réédition possible).
 - **Tableau de bord** : chiffre d'affaires facturé du mois (HT, avoirs déduits), factures en retard, BL à facturer.
 
+## Achats
+
+- **Commandes fournisseurs** : brouillon (lignes au dernier prix d'achat, modifiable), puis **envoi** (date de réception
+  prévue = date + délai du fournisseur, modifiable). Bon de commande PDF. Les quantités envoyées et non reçues forment
+  le stock **à recevoir** (les brouillons ne comptent pas).
+- **Réceptions** : quantités reçues par ligne (partielles possibles, **sur-réception refusée**), n° de BL fournisseur.
+  Chaque réception fait entrer le stock (mouvement « réception fournisseur » rattaché au n° de réception) et la
+  quantité est **réservée automatiquement** pour les commandes clients en attente (même priorité que pour les autres
+  entrées, tracée dans les journaux). Le **dernier prix d'achat** de l'article est mis à jour (journalisé).
+- **Solder** une commande partiellement reçue (reliquat abandonné, motif journalisé) ou **annuler** une commande non
+  reçue.
+- **Propositions de réassort** : prévisionnel = disponible − manques clients + à recevoir ; proposé si sous le seuil
+  d'alerte ou si des manques clients ne sont pas couverts ; quantité = de quoi remonter à 2 × le seuil (et couvrir les
+  manques), arrondie au conditionnement. Une case par article, un bouton « Créer la commande » par fournisseur.
+- Le stock affiche manques clients, à recevoir et prévisionnel ; la fiche stock liste les commandes fournisseurs en cours.
+
+## Tableau de bord
+
+Selon les droits du rôle : commandes du jour, à vérifier, confirmées du mois, ruptures et seuils ; chiffre d'affaires
+facturé du mois (et du mois précédent) et par semaine sur 8 semaines ; factures en retard de paiement, BL à facturer ;
+commandes prêtes à expédier, BL en préparation, expédiés du jour, commandes en retard de livraison ; commandes
+fournisseurs en retard, réceptions attendues sous 7 jours, articles à réapprovisionner ; derniers imports Ordo.
+
 ## Import du catalogue articles
 
 Articles › Importer le catalogue CSV, colonnes `ref,designation,family,page,pack_info,pack_size,verification`.
@@ -239,7 +272,7 @@ jamais les prix, la TVA, le fournisseur ni le statut.
 docker compose run --rm -e SKIP_INIT=1 web pytest
 ```
 
-107 tests :
+117 tests :
 - import Ordo, un test par fichier d'exemple, plus : formats rejetés (dont lignes au mauvais nombre de colonnes),
   point décimal, dates françaises, alias et noms alternatifs appris, doublon forcé et audité, 300 lignes en moins de 2 s ;
 - tarifs et remises, totaux et TVA, numérotation continue ;
@@ -251,6 +284,9 @@ docker compose run --rm -e SKIP_INIT=1 web pytest
   regroupement de BL, statuts facturée et soldée, avoirs (plafonds, retour en stock, imputation, avoir total, crédit client après règlement), règlements du reste dû, retards, export
   comptable équilibré (ventes et banque), mentions légales du PDF ;
 - réallocation tracée, avertissement de priorité sur le BL, retards au tableau de bord ADV ;
+- achats : brouillon et envoi, stock à recevoir, réception partielle puis complète avec réallocation et dernier prix
+  d'achat, sur-réception et dates refusées, solde et annulation, retard, propositions (seuil, manques, conditionnement) ;
+- parcours achat à l'écran, tableau de bord complet ;
 - journal d'audit, import du catalogue ;
 - parcours de tous les écrans pour les 4 rôles (200 / 403), rattachement d'un client depuis l'écran du lot
   comme le fait le navigateur, URL de retour refusées ;
@@ -318,6 +354,16 @@ dû, crédit client, mention de la facture rectifiée, règle d'échéance affic
 - **facturation électronique** (Factur-X, plateforme agréée) : hors périmètre ; le PDF porte déjà les nouvelles
   mentions (SIREN client, adresse de livraison, nature de l'opération).
 
+Choix pris pendant le lot 4, à valider :
+- **à recevoir** = commandes fournisseurs **envoyées** non reçues (les brouillons ne comptent pas) ;
+- **sur-réception refusée** : un surplus se traite par une nouvelle commande fournisseur ;
+- **dernier prix d'achat** : chaque réception met à jour le prix d'achat de l'article (pas de prix moyen pondéré) ;
+- **propositions** : cible = 2 × seuil d'alerte + manques clients, arrondie au conditionnement de vente ; fournisseur
+  = fournisseur principal de l'article ;
+- **pas de facture fournisseur** ni de rapprochement facture / réception (hors périmètre de l'énoncé) ;
+- **historique de démo** recalculé par la simulation à chaque base neuve (déterministe : même résultat d'une fois sur l'autre
+  pour une même date de lancement).
+
 ## Architecture
 
 | Dossier | Rôle |
@@ -329,6 +375,8 @@ dû, crédit client, mention de la facture rectifiée, règle d'échéance affic
 | `stock/` | stock par article, mouvements, réservations, réallocation |
 | `expeditions/` | bons de livraison, livraisons partielles, reliquats, BL PDF |
 | `facturation/` | factures et avoirs, numérotation, règlements, impayés, export comptable, PDF |
+| `achats/` | commandes fournisseurs, réceptions, stock à recevoir, propositions de réassort, bon de commande PDF |
+| `core/demo_activite.py` | simulation des deux mois d'historique et situation du jour |
 | `imports/` | import Ordo : lecture CSV, rapprochement, lots, écran de contrôle, API |
 | `templates/` | interface (Django + Bootstrap + htmx, sans CDN) et gabarits PDF (WeasyPrint) |
 
@@ -342,7 +390,8 @@ import Ordo, API Ordo, script).
 Exploitation : les erreurs 500 sont journalisées avec leur trace dans `docker compose logs web`. Le moteur PDF est
 chauffé au démarrage de gunicorn (`--preload`), avant la création des workers.
 
-## Feuille de route
+## Suites possibles
 
-- **Lot 4 – Achats et pilotage** : commandes fournisseurs, réceptions qui font entrer le stock, tableau de bord
-  complet (CA du mois, factures en retard), 2 mois d'historique de démo.
+Hors périmètre de l'énoncé, à décider : factures fournisseurs et rapprochement, facturation électronique (Factur-X,
+plateforme agréée), relances clients automatiques, envoi des documents par email, inventaire complet, multi-dépôt,
+valorisation du stock au coût moyen pondéré.

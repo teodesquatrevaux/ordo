@@ -18,9 +18,8 @@ def demo_complete(base):
     from core.audit import contexte_audit
     from core.models import Utilisateur
     adv = Utilisateur.objects.get(email="adv@demo.test")
-    with contexte_audit(utilisateur=adv):
-        base.creer_commandes(adv)
-    base.creer_facturation()
+    base.creer_activite(jours=12)
+    base.creer_etat_du_jour()
     return base
 
 
@@ -38,6 +37,8 @@ def pages():
     bl = BonLivraison.objects.first()
     from facturation.models import Facture
     fa = Facture.objects.filter(type="facture").exclude(statut="brouillon").first()
+    from achats.models import CommandeFournisseur
+    cfo = CommandeFournisseur.objects.first()
     return {
         "/": "tous", "/commandes/": "voir_commandes", f"/commandes/{cmd.pk}/": "voir_commandes", "/commandes/nouvelle/": "gerer_commandes",
         f"/commandes/{cmd.pk}/ar.pdf": "voir_commandes",
@@ -55,7 +56,9 @@ def pages():
         "/api/": "importer_ordo|administrer",
         "/facturation/a-facturer/": "voir_factures", "/facturation/": "voir_factures", f"/facturation/{fa.pk}/": "voir_factures",
         f"/facturation/{fa.pk}/pdf/": "voir_factures", f"/facturation/{fa.pk}/avoir/": "gerer_factures",
-        "/facturation/impayes/": "voir_factures", "/facturation/reglements/": "voir_factures", "/facturation/export/": "gerer_factures",
+        "/facturation/impayes/": "voir_factures",
+        "/achats/": "voir_achats", "/achats/propositions/": "voir_achats", "/achats/receptions/": "voir_achats",
+        "/achats/nouvelle/": "gerer_achats", f"/achats/{cfo.pk}/": "voir_achats", f"/achats/{cfo.pk}/pdf/": "voir_achats", "/facturation/reglements/": "voir_factures", "/facturation/export/": "gerer_factures",
         "/administration/utilisateurs/": "administrer", "/administration/droits/": "administrer", "/administration/societe/": "administrer",
         "/administration/conditions/": "administrer", "/administration/jetons-api/": "administrer", "/journal/": "voir_audit",
     }
@@ -315,7 +318,7 @@ def test_retards_sur_le_tableau_de_bord_adv(client, demo_complete):
     page = client.get("/").content.decode()
     assert "Commandes en retard de livraison" in page
     en_retard = [c for c in Commande.objects.filter(statut__in=["confirmee", "partiellement_expediee", "en_preparation"])
-                 if c.date_livraison and c.reste_a_livrer]
+                 .order_by("date_livraison") if c.date_livraison and c.date_livraison < timezone.localdate() and c.reste_a_livrer]
     assert en_retard and en_retard[0].numero in page
 
 
@@ -349,3 +352,44 @@ def test_tableau_de_bord_compta(client, demo_complete):
     connecter(client, "compta@demo.test")
     page = client.get("/").content.decode()
     assert "Chiffre d'affaires facturé du mois" in page and "Factures en retard de paiement" in page
+
+
+
+def test_parcours_achat_ecran(client, demo_complete):
+    """Magasin : propositions -> commande fournisseur -> envoi -> réception ; compta n'y a pas accès."""
+    from achats.models import CommandeFournisseur
+    from tiers.models import Fournisseur
+    connecter(client, "compta@demo.test")
+    assert client.get("/achats/").status_code == 403
+    client.logout()
+    connecter(client, "magasin@demo.test")
+    f = Fournisseur.objects.get(code="FOU001")
+    a = Article.objects.filter(fournisseur=f, actif=True).first()
+    r = client.post("/achats/propositions/", {"fournisseur": f.pk, f"q-{a.pk}": "5", f"c-{a.pk}": "1"})
+    cf = CommandeFournisseur.objects.latest("id")
+    assert r["Location"] == f"/achats/{cf.pk}/" and cf.statut == "brouillon"
+    client.post(f"/achats/{cf.pk}/", {"action": "envoyer"})
+    cf.refresh_from_db()
+    assert cf.statut == "envoyee"
+    physique = a.stock.physique
+    client.post(f"/achats/{cf.pk}/", {"action": "recevoir", f"r-{cf.lignes.get().pk}": "5", "bl_fournisseur": "BLF-9"})
+    cf.refresh_from_db()
+    a.stock.refresh_from_db()
+    assert cf.statut == "recue" and a.stock.physique == physique + 5
+    assert client.get(f"/achats/{cf.pk}/pdf/").content[:4] == b"%PDF"
+
+
+def test_tableau_de_bord_complet(client, demo_complete):
+    connecter(client, "admin@demo.test")
+    page = client.get("/").content.decode()
+    for titre in ["Chiffre d'affaires facturé HT par semaine", "Commandes fournisseurs en retard", "Réceptions attendues",
+                  "Commandes à vérifier", "Ruptures de stock", "Factures en retard de paiement", "Commandes en retard de livraison"]:
+        assert titre in page, titre
+
+
+def test_commandes_du_jour(client, demo_complete):
+    connecter(client, "adv@demo.test")
+    r = client.get("/")
+    du_jour = r.context["commandes_du_jour"]
+    assert du_jour.count() >= 3  # import Ordo du matin (2) + commande saisie ce matin
+    assert all(c.date_commande == timezone.localdate() or c.lot_import_id for c in du_jour)

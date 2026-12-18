@@ -45,6 +45,7 @@ def tableau_de_bord(request):
                      if any(l.reliquat for l in c.lignes.all())]
         ctx.update(
             commandes_en_retard=en_retard,
+            commandes_du_jour=du_jour,
             commandes_a_verifier=a_verifier,
             montant_confirme_mois=sum((c.totaux()["ht"] for c in confirmees_mois), 0),
             nb_confirmees_mois=confirmees_mois.count(),
@@ -74,6 +75,33 @@ def tableau_de_bord(request):
         retard = Facture.objects.filter(type="facture", statut="emise", date_echeance__lt=aujourd_hui).select_related("client").order_by("date_echeance")
         ctx.update(facturation=True, ca_mois=ca, factures_en_retard=retard, montant_retard=sum(f.reste_a_payer for f in retard),
                    nb_bl_a_facturer=sum(len(v) for v in bl_a_facturer().values()))
+    if u.has_perm("core.voir_factures"):
+        import datetime as _dt
+        from facturation.models import Facture
+        fin_prec = debut_mois - _dt.timedelta(days=1)
+        debut_prec = fin_prec.replace(day=1)
+        def ca(du, au):
+            qs = Facture.objects.exclude(statut="brouillon").filter(date_facture__range=(du, au))
+            return sum(f.signe * f.total_ht for f in qs)
+        ctx["ca_mois_precedent"] = ca(debut_prec, fin_prec)
+        # CA facturé HT par semaine sur 8 semaines
+        lundi = aujourd_hui - _dt.timedelta(days=aujourd_hui.weekday())
+        semaines = []
+        for i in range(7, -1, -1):
+            d = lundi - _dt.timedelta(weeks=i)
+            semaines.append({"debut": d, "ca": ca(d, d + _dt.timedelta(days=6))})
+        maxi = max([s["ca"] for s in semaines] + [1])
+        for s in semaines:
+            s["pct"] = int(s["ca"] / maxi * 100) if s["ca"] > 0 else 0
+        ctx["ca_semaines"] = semaines
+    if u.has_perm("core.voir_achats"):
+        import datetime as _dt
+        from achats.models import CommandeFournisseur
+        from achats.services import propositions
+        ouvertes = CommandeFournisseur.objects.filter(statut__in=CommandeFournisseur.OUVERTS).select_related("fournisseur").order_by("date_prevue")
+        ctx.update(achats=True, cf_en_retard=[c for c in ouvertes if c.en_retard],
+                   receptions_attendues=[c for c in ouvertes if c.date_prevue and aujourd_hui <= c.date_prevue <= aujourd_hui + _dt.timedelta(days=7)],
+                   nb_propositions=sum(len(v) for v in propositions().values()))
     if u.has_perm("core.voir_stock") or u.has_perm("core.voir_articles"):
         alertes = (Article.objects.filter(actif=True).select_related("stock")
                    .filter(stock__physique__lte=F("stock__reserve") + F("seuil_alerte")).order_by("ref"))

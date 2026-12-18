@@ -6,7 +6,7 @@
   <div class="col-md-3"><div class="carte kpi"><div class="valeur">{{ article.stock.physique|default:0 }}</div><div class="libelle">Stock physique</div></div></div>
   <div class="col-md-3"><div class="carte kpi"><div class="valeur">{{ article.stock.reserve|default:0 }}</div><div class="libelle">Réservé pour des commandes</div></div></div>
   <div class="col-md-3"><div class="carte kpi"><div class="valeur {% if article.stock.disponible <= 0 %}text-danger{% elif article.stock.disponible <= article.seuil_alerte %}text-warning-emphasis{% endif %}">{{ article.stock.disponible|default:0 }}</div><div class="libelle">Disponible (seuil {{ article.seuil_alerte }})</div></div></div>
-  <div class="col-md-3"><div class="carte kpi"><div class="valeur">{{ besoin }}</div><div class="libelle">Reste à livrer (commandes ouvertes)</div></div></div>
+  <div class="col-md-3"><div class="carte kpi"><div class="valeur">{{ besoin }} / {{ a_recevoir }}</div><div class="libelle">Reste à livrer clients / à recevoir fournisseurs</div></div></div>
 </div>
 <div class="row g-3">
   <div class="col-lg-8">
@@ -15,6 +15,12 @@
       <table class="table table-sm"><thead><tr><th>Commande</th><th>Client</th><th>Livraison souhaitée</th><th class="num">Reste à livrer</th><th class="num">Réservé</th><th class="num">Manque</th></tr></thead><tbody>
       {% for l in attente %}<tr><td><a href="{% url 'commande' l.commande_id %}">{{ l.commande.numero }}</a></td><td>{{ l.commande.nom_client }}</td><td>{{ l.commande.date_livraison|date:"d/m/Y"|default:"—" }}</td><td class="num">{{ l.reliquat }}</td><td class="num">{{ l.qte_reservee }}</td><td class="num {% if l.manque %}text-danger fw-semibold{% endif %}">{{ l.manque }}</td></tr>
       {% empty %}<tr><td colspan="6" class="text-secondary">Aucune commande en attente.</td></tr>{% endfor %}</tbody></table>
+    </div>
+    <div class="carte mb-3">
+      <div class="entete"><strong>Commandes fournisseurs en cours</strong>{% if perms.core.gerer_achats %}<a class="small" href="{% url 'propositions' %}">Propositions de réassort</a>{% endif %}</div>
+      <table class="table table-sm"><thead><tr><th>Commande</th><th>Fournisseur</th><th>Réception prévue</th><th class="num">Commandé</th><th class="num">Reste à recevoir</th></tr></thead><tbody>
+      {% for l in achats %}<tr><td><a href="{% url 'cf' l.cf_id %}">{{ l.cf.numero }}</a></td><td>{{ l.cf.fournisseur }}</td><td class="{% if l.cf.en_retard %}text-danger{% endif %}">{{ l.cf.date_prevue|date:"d/m/Y" }}</td><td class="num">{{ l.quantite }}</td><td class="num">{{ l.reste }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="text-secondary">Rien en commande.</td></tr>{% endfor %}</tbody></table>
     </div>
     <div class="carte">
       <div class="entete"><strong>Mouvements</strong><a class="small" href="{% url 'mouvements' %}?q={{ article.ref|urlencode }}">Tous les mouvements</a></div>

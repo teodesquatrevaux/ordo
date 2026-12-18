@@ -21,15 +21,17 @@
   <table class="table table-hover">
     <thead><tr><th><a class="lien-discret" href="{% url_tri 'ref' %}">Article</a></th><th>Famille</th>
       <th class="num"><a class="lien-discret" href="{% url_tri 'physique' %}">Physique</a></th><th class="num">Réservé</th>
-      <th class="num"><a class="lien-discret" href="{% url_tri 'disponible' %}">Disponible</a></th><th class="num">Seuil</th><th class="num">Vendu par</th><th>Alerte</th></tr></thead>
+      <th class="num"><a class="lien-discret" href="{% url_tri 'disponible' %}">Disponible</a></th><th class="num">Manques clients</th><th class="num">À recevoir</th><th class="num">Prévisionnel</th><th class="num">Seuil</th><th class="num">Vendu par</th><th>Alerte</th></tr></thead>
     <tbody>{% for a in page %}<tr>
       <td><a class="ref" href="{% url 'stock_article' a.pk %}">{{ a.ref }}</a> <span class="small text-secondary">{{ a.designation|truncatechars:55 }}</span></td>
       <td class="small">{{ a.famille|default:"—" }}</td>
       <td class="num">{{ a.physique|default:0 }}</td><td class="num">{{ a.reserve|default:0 }}</td>
       <td class="num fw-semibold {% if a.disponible <= 0 %}text-danger{% elif a.disponible <= a.seuil_alerte %}text-warning-emphasis{% endif %}">{{ a.disponible|default:0 }}</td>
+      <td class="num {% if a.manque %}text-danger{% endif %}">{{ a.manque|default:"" }}</td><td class="num">{{ a.a_recevoir|default:"" }}</td>
+      <td class="num {% if a.previsionnel < a.seuil_alerte %}text-warning-emphasis fw-semibold{% endif %}">{{ a.previsionnel }}</td>
       <td class="num">{{ a.seuil_alerte }}</td><td class="num">{{ a.pack_size }}</td>
       <td>{% if a.reserve > a.physique %}<span class="motif motif-bloquant">Réservé &gt; physique</span>{% elif a.disponible <= 0 %}<span class="badge text-bg-danger">Rupture</span>{% elif a.disponible <= a.seuil_alerte %}<span class="badge text-bg-warning">Sous le seuil</span>{% endif %}</td></tr>
-    {% empty %}<tr><td colspan="8" class="text-secondary">Aucun article.</td></tr>{% endfor %}</tbody>
+    {% empty %}<tr><td colspan="11" class="text-secondary">Aucun article.</td></tr>{% endfor %}</tbody>
   </table>
   {% include "_pagination.html" %}
 </div>

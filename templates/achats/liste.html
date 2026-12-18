@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Commandes fournisseurs{% endblock %}
+{% block fil %}<h1 class="titre-page">Commandes fournisseurs</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete"><form class="d-flex gap-2 flex-wrap" method="get">
+    <input class="form-control form-control-sm" style="width:160px" name="q" value="{{ request.GET.q }}" placeholder="N° CF">
+    <select class="form-select form-select-sm" style="width:200px" name="statut"><option value="">Tous statuts</option>{% for v, l in statuts %}<option value="{{ v }}" {% if request.GET.statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <select class="form-select form-select-sm" style="width:220px" name="fournisseur"><option value="">Tous fournisseurs</option>{% for f in fournisseurs %}<option value="{{ f.pk }}" {% if request.GET.fournisseur == f.pk|stringformat:'s' %}selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+    <div class="form-check align-self-center"><input class="form-check-input" type="checkbox" name="retard" value="1" id="r" {% if request.GET.retard %}checked{% endif %}><label class="form-check-label small" for="r">En retard</label></div>
+    <button class="btn btn-sm btn-outline-primary">Filtrer</button></form>
+    <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'propositions' %}">Propositions de réassort</a>{% if perms.core.gerer_achats %}<a class="btn btn-sm btn-primary" href="{% url 'cf_creer' %}">Nouvelle commande</a>{% endif %}</div></div>
+  <table class="table table-hover"><thead><tr><th>N°</th><th>Fournisseur</th><th>Commandée le</th><th>Réception prévue</th><th>Statut</th><th class="num">Lignes</th><th class="num">Total HT</th></tr></thead><tbody>
+  {% for c in page %}<tr class="{% if c.en_retard %}table-danger{% endif %}"><td><a href="{% url 'cf' c.pk %}">{{ c.numero }}</a></td><td>{{ c.fournisseur }}</td><td>{{ c.date_commande|date:"d/m/Y"|default:"—" }}</td>
+    <td>{{ c.date_prevue|date:"d/m/Y"|default:"—" }}{% if c.en_retard %} <span class="small text-danger">(en retard)</span>{% endif %}</td><td>{{ c.get_statut_display }}</td><td class="num">{{ c.lignes.all|length }}</td><td class="num">{{ c.total_ht|euros }}</td></tr>
+  {% empty %}<tr><td colspan="7" class="text-secondary">Aucune commande fournisseur.</td></tr>{% endfor %}</tbody></table>
+  {% include "_pagination.html" %}
+</div>
+{% endblock %}
