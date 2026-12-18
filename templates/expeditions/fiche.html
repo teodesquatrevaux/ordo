@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}{{ bl.numero }}{% endblock %}
+{% block fil %}<a href="{% url 'bls' %}" class="text-secondary small">Bons de livraison</a> / <h1 class="titre-page d-inline">{{ bl.numero }}</h1> <span class="text-secondary">· commande <a href="{% url 'commande' bl.commande_id %}">{{ bl.commande.numero }}</a> · {{ bl.commande.nom_client }}</span>{% endblock %}
+{% block contenu %}
+<form method="post">{% csrf_token %}
+<div class="carte mb-3">
+  <div class="entete">
+    <div>{% if bl.statut == 'expedie' %}<span class="badge text-bg-success">Expédié</span> le {{ bl.date_expedition|date:"d/m/Y" }} par {{ bl.expedie_par|default:"—" }}{% elif bl.statut == 'preparation' %}<span class="badge text-bg-info">En préparation</span> <span class="small text-secondary">créé le {{ bl.cree_le|date:"d/m/Y H:i" }} par {{ bl.cree_par|default:"—" }}</span>{% else %}<span class="badge text-bg-secondary">Annulé</span>{% endif %}</div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'bl_pdf' bl.pk %}" target="_blank">{% if bl.statut == 'preparation' %}Imprimer pour la préparation{% else %}Bon de livraison (PDF){% endif %}</a>
+      {% if peut %}<button class="btn btn-sm btn-outline-danger" name="action" value="annuler" formnovalidate>Annuler le BL</button>{% endif %}
+    </div>
+  </div>
+  <div class="corps">
+    <div class="row g-3">
+      <div class="col-md-3"><div class="form-label">Livrer à</div><div class="small" style="white-space:pre-line">{{ bl.adresse_livraison }}</div></div>
+      <div class="col-md-9"><div class="row g-2">
+        <div class="col-md-3"><label class="form-label">Transporteur</label><input class="form-control form-control-sm" name="transporteur" value="{{ bl.transporteur }}" {% if not peut %}disabled{% endif %} placeholder="ex. messagerie, enlèvement client"></div>
+        <div class="col-md-3"><label class="form-label">N° de suivi</label><input class="form-control form-control-sm" name="numero_suivi" value="{{ bl.numero_suivi }}" {% if not peut %}disabled{% endif %}></div>
+        <div class="col-md-2"><label class="form-label">Colis</label><input class="form-control form-control-sm" type="number" min="1" name="nb_colis" value="{{ bl.nb_colis }}" {% if not peut %}disabled{% endif %}></div>
+        <div class="col-md-2"><label class="form-label">Poids (kg)</label><input class="form-control form-control-sm" name="poids_kg" value="{{ bl.poids_kg|default_if_none:'' }}" inputmode="decimal" {% if not peut %}disabled{% endif %}></div>
+        <div class="col-md-2"><label class="form-label">Date d'expédition</label><input class="form-control form-control-sm" type="date" name="date_expedition" value="{% if bl.date_expedition %}{{ bl.date_expedition|date:'Y-m-d' }}{% else %}{{ aujourd_hui|date:'Y-m-d' }}{% endif %}" {% if not peut %}disabled{% endif %}></div>
+        <div class="col-12"><label class="form-label">Commentaire (imprimé sur le BL)</label><input class="form-control form-control-sm" name="commentaire" value="{{ bl.commentaire }}" {% if not peut %}disabled{% endif %}></div>
+      </div></div>
+    </div>
+  </div>
+  <table class="table table-sm-plus">
+    <thead><tr><th>Réf.</th><th>Désignation</th><th class="num">Commandé</th><th class="num">Déjà livré</th><th class="num">Reste à livrer</th><th class="num">Réservé</th><th class="num">Dispo</th><th class="num" style="width:9rem">{% if bl.statut == 'preparation' %}À expédier{% else %}Expédié{% endif %}</th>{% if bl.statut == 'preparation' %}<th class="num">Reliquat après</th>{% endif %}</tr></thead>
+    <tbody>{% for l in lignes %}{% with lc=l.ligne_commande %}<tr class="{% if bl.statut == 'preparation' and l.quantite < lc.reliquat %}alerte-legere{% endif %}">
+      <td class="ref">{{ lc.article.ref }}</td><td>{{ lc.designation|truncatechars:70 }}{% if lc.article.pack_size > 1 %}<div class="small text-secondary">par {{ lc.article.pack_size }}</div>{% endif %}</td>
+      <td class="num">{{ lc.quantite }}</td><td class="num">{{ l.livre_avant }}</td>
+      <td class="num">{% if bl.statut == 'expedie' %}{{ l.reliquat_apres }}{% else %}{{ lc.reliquat }}{% endif %}</td><td class="num">{{ lc.qte_reservee }}</td><td class="num">{{ lc.article.stock.disponible }}</td>
+      <td class="num">{% if peut %}<input class="form-control form-control-sm text-end ms-auto" style="max-width:6rem" type="number" min="0" max="{{ lc.reliquat }}" name="q-{{ l.pk }}" value="{{ l.quantite }}">{% else %}<strong>{{ l.quantite }}</strong>{% endif %}</td>
+      {% if bl.statut == 'preparation' %}<td class="num"><span class="{% if l.reliquat_apres %}text-warning-emphasis fw-semibold{% endif %}">{{ l.reliquat_apres }}</span></td>{% endif %}
+    </tr>{% endwith %}{% endfor %}</tbody>
+  </table>
+  {% if peut %}
+  <div class="d-flex justify-content-end gap-2 p-3 border-top bg-light">
+    <span class="small text-secondary align-self-center me-auto">Quantité proposée = reste à livrer couvert par la réservation. Ce qui n'est pas expédié reste en reliquat (réservé dès que le stock arrive).</span>
+    <button class="btn btn-outline-primary" name="action" value="enregistrer">Enregistrer</button>
+    <button class="btn btn-success" name="action" value="expedier">Valider l'expédition (sortie de stock)</button>
+  </div>
+  {% endif %}
+</div>
+</form>
+{% endblock %}

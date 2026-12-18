@@ -251,6 +251,7 @@ def creer_commandes(adv):
 
     rng = random.Random(9)
     aujourd_hui = timezone.localdate()
+    confirmees = []
     articles = list(Article.objects.filter(actif=True).select_related("stock"))
     clients = list(Client.objects.all())
     for k in range(10):
@@ -270,6 +271,8 @@ def creer_commandes(adv):
         if k < 7:
             ventes.confirmer(cmd)
             Commande.objects.filter(pk=cmd.pk).update(confirmee_le=timezone.make_aware(datetime.datetime.combine(d, datetime.time(10, 0))))
+            confirmees.append((cmd, d))
+    creer_expeditions(confirmees)
     # un import Ordo du matin, avec des lignes à contrôler
     contenu = (
         "\ufeffnumero_commande_client;client;date_commande;date_livraison;ligne;reference;designation;quantite;prix_unitaire_ht\r\n"
@@ -281,6 +284,40 @@ def creer_commandes(adv):
         f"LDM-9921;Lab. Dubois Métrologie;{aujourd_hui:%Y-%m-%d};{aujourd_hui + datetime.timedelta(days=7):%Y-%m-%d};3;LDM-0599;Mesure roulante 3 m;1;142,0000\r\n"
     ).encode("utf-8")
     importer(contenu, "ordo_commandes_du_matin.csv", utilisateur=adv, source="ecran")
+
+
+def creer_expeditions(confirmees):
+    """Historique logistique : 3 commandes expédiées, 1 partiellement (reliquat), 1 BL en préparation,
+    plus un réassort et une correction de stock."""
+    from expeditions import services as exp
+    from stock import services as stock
+    from stock.models import MouvementStock
+
+    magasin = Utilisateur.objects.get(email="magasin@demo.test")
+    with contexte_audit(utilisateur=magasin, origine="script"):
+        from ventes.services import ErreurMetier
+        for i, (cmd, d) in enumerate(confirmees[:5]):
+            try:
+                bl = exp.creer_bl(cmd, magasin)
+            except ErreurMetier:
+                continue  # rien de réservé
+            if i == 3:  # livraison partielle : la moitié de chaque ligne (au moins une pièce sur la première)
+                q = {l.id: l.quantite // 2 for l in bl.lignes.all()}
+                if not any(q.values()):
+                    premiere = bl.lignes.order_by("id").first()
+                    q[premiere.id] = 1
+                exp.modifier_quantites(bl, q)
+            if i == 4:
+                continue  # reste en préparation
+            bl.transporteur = ["Messagerie express", "Enlèvement client", "Transporteur régional"][i % 3]
+            bl.numero_suivi = f"DEMO{d:%m%d}{i:03d}"
+            bl.nb_colis = 1 + i % 2
+            bl.save()
+            exp.expedier(bl, magasin, d + datetime.timedelta(days=2))
+            MouvementStock.objects.filter(document=bl.numero).update(
+                date=timezone.make_aware(datetime.datetime.combine(d + datetime.timedelta(days=2), datetime.time(15, 30))))
+        stock.entree(Article.objects.get(ref="C17705"), 24, magasin, "Réassort fournisseur (démo)")
+        stock.correction(Article.objects.get(ref="K80052"), 60, magasin, "Comptage : boîte abîmée retirée (démo)")
 
 
 @transaction.atomic

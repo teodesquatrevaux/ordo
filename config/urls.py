@@ -4,6 +4,8 @@ from django.urls import path, re_path
 from django.views.static import serve
 
 from catalogue import views as catalogue
+from expeditions import views as expeditions
+from stock import views as stock
 from core import views as core
 from imports import views as imports
 from tiers import views as tiers
@@ -45,6 +47,20 @@ urlpatterns = [
     path("commandes/<int:pk>/lignes/<int:lpk>/modifier/", ventes.ligne_modifier, name="ligne_modifier"),
     path("commandes/<int:pk>/lignes/<int:lpk>/arrondir/", ventes.ligne_arrondir, name="ligne_arrondir"),
     path("commandes/<int:pk>/lignes/<int:lpk>/supprimer/", ventes.ligne_supprimer, name="ligne_supprimer"),
+
+    # Stock
+    path("stock/", stock.etat, name="stock"),
+    path("stock/mouvements/", stock.mouvements, name="mouvements"),
+    path("stock/articles/<int:pk>/", stock.fiche, name="stock_article"),
+
+    # Expéditions
+    path("expeditions/", expeditions.a_expedier, name="a_expedier"),
+    path("expeditions/reliquats/", expeditions.reliquats, name="reliquats"),
+    path("expeditions/bl/", expeditions.liste, name="bls"),
+    path("expeditions/bl/<int:pk>/", expeditions.fiche, name="bl"),
+    path("expeditions/bl/<int:pk>/pdf/", expeditions.pdf, name="bl_pdf"),
+    path("expeditions/commandes/<int:commande_pk>/bl/", expeditions.creer, name="bl_creer"),
+    path("commandes/<int:commande_pk>/solder/", expeditions.solder, name="commande_solder"),
 
     # Import Ordo
     path("imports/", imports.accueil, name="imports"),

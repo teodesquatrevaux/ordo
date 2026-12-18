@@ -1,5 +1,5 @@
 <table class="table table-sm-plus">
-  <thead><tr><th style="width:2.5rem">#</th><th>Réf.</th><th>Désignation</th><th class="num">Qté</th><th class="num">Dispo</th><th class="num">PU HT</th><th class="num">TVA</th><th class="num">Montant HT</th><th></th></tr></thead>
+  <thead><tr><th style="width:2.5rem">#</th><th>Réf.</th><th>Désignation</th><th class="num">Qté</th><th class="num">{% if commande.statut == 'brouillon' %}Dispo{% else %}Livraison{% endif %}</th><th class="num">PU HT</th><th class="num">TVA</th><th class="num">Montant HT</th><th></th></tr></thead>
   <tbody>
     {% for ligne in lignes %}{% include "ventes/_ligne.html" %}{% empty %}<tr><td colspan="9" class="text-secondary">Aucune ligne.</td></tr>{% endfor %}
   </tbody>

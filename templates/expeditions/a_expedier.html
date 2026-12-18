@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}À expédier{% endblock %}
+{% block fil %}<h1 class="titre-page">Commandes à expédier</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete">
+    <div class="btn-group btn-group-sm">
+      <a class="btn btn-outline-secondary {% if not request.GET.etat %}active{% endif %}" href="?">Toutes</a>
+      <a class="btn btn-outline-secondary {% if request.GET.etat == 'complete' %}active{% endif %}" href="?etat=complete">Stock complet</a>
+      <a class="btn btn-outline-secondary {% if request.GET.etat == 'partielle' %}active{% endif %}" href="?etat=partielle">Livraison partielle possible</a>
+      <a class="btn btn-outline-secondary {% if request.GET.etat == 'attente' %}active{% endif %}" href="?etat=attente">En attente de stock</a>
+    </div>
+    <span class="small text-secondary">Triées par date de livraison souhaitée. <a href="{% url 'reliquats' %}">Reliquats et manques</a></span>
+  </div>
+  <table class="table table-hover">
+    <thead><tr><th>Commande</th><th>Client</th><th>Livraison souhaitée</th><th>Statut</th><th class="num">Reste à livrer</th><th class="num">Couvert par le stock</th><th>Disponibilité</th><th></th></tr></thead>
+    <tbody>{% for x in lignes %}{% with c=x.commande %}<tr>
+      <td><a href="{% url 'commande' c.pk %}">{{ c.numero }}</a><div class="small text-secondary">{{ c.ref_client }}</div></td>
+      <td>{{ c.nom_client }}</td>
+      <td class="{% if x.retard %}text-danger fw-semibold{% endif %}">{{ c.date_livraison|date:"d/m/Y"|default:"—" }}{% if x.retard %} <span class="small">(en retard)</span>{% endif %}</td>
+      <td>{% badge_statut c.statut c.get_statut_display %}</td>
+      <td class="num">{{ x.reste }}</td><td class="num">{{ x.couvert }}</td>
+      <td>{% if x.etat == 'complete' %}<span class="badge text-bg-success">Complète</span>{% elif x.etat == 'partielle' %}<span class="badge text-bg-warning">Partielle</span>{% else %}<span class="badge text-bg-danger">Attente stock</span>{% endif %}</td>
+      <td class="text-end">{% if x.bl %}<a class="btn btn-sm btn-outline-primary py-0" href="{% url 'bl' x.bl.pk %}">{{ x.bl.numero }} (en préparation)</a>
+        {% elif perms.core.gerer_expeditions and x.couvert %}<form method="post" action="{% url 'bl_creer' c.pk %}" class="m-0">{% csrf_token %}<input type="hidden" name="suivant" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-primary py-0">Préparer le BL</button></form>{% endif %}</td>
+    </tr>{% endwith %}{% empty %}<tr><td colspan="8" class="text-secondary">Rien à expédier.</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}

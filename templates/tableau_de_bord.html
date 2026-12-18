@@ -12,6 +12,14 @@
   <div class="col-md-3"><div class="carte kpi" {% if nb_ruptures %}style="border-color:#dc3545"{% endif %}><div class="valeur {% if nb_ruptures %}text-danger{% endif %}">{{ nb_ruptures }}</div><div class="libelle">Ruptures de stock ({{ alertes_stock|length }} sous le seuil)</div></div></div>
   {% endif %}
 </div>
+{% if logistique %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><a class="lien-discret" href="{% url 'a_expedier' %}"><div class="carte kpi"><div class="valeur">{{ nb_a_expedier }}</div><div class="libelle">Commandes prêtes à expédier (tout ou partie)</div></div></a></div>
+  <div class="col-md-3"><a class="lien-discret" href="{% url 'bls' %}?statut=preparation"><div class="carte kpi"><div class="valeur">{{ bl_en_preparation|length }}</div><div class="libelle">BL en préparation</div></div></a></div>
+  <div class="col-md-3"><div class="carte kpi"><div class="valeur">{{ expedies_jour }}</div><div class="libelle">BL expédiés aujourd'hui</div></div></div>
+  <div class="col-md-3"><a class="lien-discret" href="{% url 'a_expedier' %}"><div class="carte kpi" {% if nb_retards %}style="border-color:#dc3545"{% endif %}><div class="valeur {% if nb_retards %}text-danger{% endif %}">{{ nb_retards }}</div><div class="libelle">Commandes en retard de livraison</div></div></a></div>
+</div>
+{% endif %}
 <p class="text-secondary small mb-3">Le chiffre d'affaires facturé et les factures en retard s'afficheront ici avec le module Facturation (lot 3).</p>
 
 <div class="row g-3">
@@ -64,7 +72,7 @@
         <thead><tr><th>Article</th><th class="num">Physique</th><th class="num">Réservé</th><th class="num">Dispo</th><th class="num">Seuil</th></tr></thead>
         <tbody>
         {% for a in alertes_stock|slice:":15" %}
-          <tr><td><a class="ref" href="{% url 'article' a.pk %}">{{ a.ref }}</a> <span class="small text-secondary">{{ a.designation|truncatechars:35 }}</span></td>
+          <tr><td><a class="ref" href="{% if perms.core.voir_stock %}{% url 'stock_article' a.pk %}{% else %}{% url 'article' a.pk %}{% endif %}">{{ a.ref }}</a> <span class="small text-secondary">{{ a.designation|truncatechars:35 }}</span></td>
             <td class="num">{{ a.stock.physique }}</td><td class="num">{{ a.stock.reserve }}</td>
             <td class="num {% if a.stock.disponible <= 0 %}text-danger fw-semibold{% endif %}">{{ a.stock.disponible }}</td><td class="num">{{ a.seuil_alerte }}</td></tr>
         {% empty %}<tr><td colspan="5" class="text-secondary">Aucune alerte.</td></tr>{% endfor %}

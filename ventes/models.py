@@ -119,6 +119,7 @@ class LigneCommande(models.Model):
     qte_reservee = models.IntegerField("qté réservée", default=0)
     qte_livree = models.IntegerField("qté livrée", default=0)
     qte_facturee = models.IntegerField("qté facturée", default=0)
+    qte_soldee = models.IntegerField("reliquat soldé", default=0, help_text="Quantité qui ne sera pas livrée (reliquat abandonné)")
     prix_unitaire_ht = models.DecimalField("PU HT", max_digits=12, decimal_places=4, null=True, blank=True)
     prix_tarif_ht = models.DecimalField("tarif client HT", max_digits=12, decimal_places=4, null=True, blank=True)
     origine_prix = models.CharField("origine du prix", max_length=10, choices=ORIGINES_PRIX, default="manuel")
@@ -172,7 +173,7 @@ class LigneCommande(models.Model):
     @property
     def stock_insuffisant(self):
         dispo = self.stock_disponible
-        return dispo is not None and self.quantite is not None and self.statut_commande_ouvert and self.quantite - self.qte_livree > dispo
+        return dispo is not None and self.quantite is not None and self.statut_commande_ouvert and self.reliquat > dispo
 
     @property
     def statut_commande_ouvert(self):
@@ -191,4 +192,10 @@ class LigneCommande(models.Model):
 
     @property
     def reliquat(self):
-        return max((self.quantite or 0) - self.qte_livree, 0)
+        """Reste à livrer : commandé − livré − soldé."""
+        return max((self.quantite or 0) - self.qte_livree - self.qte_soldee, 0)
+
+    @property
+    def manque(self):
+        """Partie du reste à livrer qui n'est pas couverte par une réservation de stock."""
+        return max(self.reliquat - self.qte_reservee, 0)

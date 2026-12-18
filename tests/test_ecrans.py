@@ -32,6 +32,8 @@ def pages():
     lot = LotImport.objects.first()
     c = Client.objects.first()
     a = Article.objects.first()
+    from expeditions.models import BonLivraison
+    bl = BonLivraison.objects.first()
     return {
         "/": "tous", "/commandes/": "voir_commandes", f"/commandes/{cmd.pk}/": "voir_commandes", "/commandes/nouvelle/": "gerer_commandes",
         f"/commandes/{cmd.pk}/ar.pdf": "voir_commandes",
@@ -42,6 +44,11 @@ def pages():
         **{f"/clients/{c.pk}/?onglet={o}": "voir_clients" for o in ["adresses", "contacts", "remises", "alias", "noms", "commandes", "historique"]},
         f"/clients/{c.pk}/remise/nouveau/": "gerer_clients", f"/clients/{c.pk}/alias/nouveau/": "gerer_clients",
         "/fournisseurs/": "voir_articles|voir_achats",
+        "/stock/": "voir_stock", "/stock/mouvements/": "voir_stock", f"/stock/articles/{a.pk}/": "voir_stock",
+        "/expeditions/": "gerer_expeditions|voir_commandes", "/expeditions/reliquats/": "gerer_expeditions|voir_commandes",
+        "/expeditions/bl/": "gerer_expeditions|voir_commandes", f"/expeditions/bl/{bl.pk}/": "gerer_expeditions|voir_commandes",
+        f"/expeditions/bl/{bl.pk}/pdf/": "gerer_expeditions|voir_commandes",
+        "/api/": "importer_ordo|administrer",
         "/administration/utilisateurs/": "administrer", "/administration/droits/": "administrer", "/administration/societe/": "administrer",
         "/administration/conditions/": "administrer", "/administration/jetons-api/": "administrer", "/journal/": "voir_audit",
     }
@@ -257,3 +264,39 @@ def test_api_lignes_mal_formees_422(client, base):
     contenu = ("\ufeff" + ";".join(COLONNES) + "\r\n260311,Atelier,2026-12-14,,1,18003,Pied,5,21.80\r\n").encode()
     r = client.post("/api/v1/imports/", {"fichier": SimpleUploadedFile("x.csv", contenu)}, HTTP_AUTHORIZATION=f"Token {JETON_API_DEMO}")
     assert r.status_code == 422 and r.json()["statut"] == "rejete" and Commande.objects.count() == 0
+
+
+
+def test_parcours_expedition_ecran(client, demo_complete):
+    """Magasin : préparer un BL depuis « À expédier », ajuster, valider, PDF ; ADV ne peut pas valider."""
+    from expeditions.models import BonLivraison
+    cmd = Commande.objects.filter(statut="confirmee").first()
+    connecter(client, "adv@demo.test")
+    assert client.post(f"/expeditions/commandes/{cmd.pk}/bl/").status_code == 403
+    client.logout()
+    connecter(client, "magasin@demo.test")
+    assert "Préparer le BL" in client.get("/expeditions/").content.decode()
+    r = client.post(f"/expeditions/commandes/{cmd.pk}/bl/")
+    bl = BonLivraison.objects.get(commande=cmd, statut="preparation")
+    assert r["Location"] == f"/expeditions/bl/{bl.pk}/"
+    donnees = {f"q-{l.pk}": l.quantite for l in bl.lignes.all()}
+    donnees.update({"action": "expedier", "transporteur": "Messagerie", "nb_colis": "2", "poids_kg": "3,5", "date_expedition": "2026-12-18"})
+    client.post(f"/expeditions/bl/{bl.pk}/", donnees)
+    bl.refresh_from_db()
+    assert bl.statut == "expedie" and bl.nb_colis == 2 and str(bl.poids_kg) == "3.50"
+    r = client.get(f"/expeditions/bl/{bl.pk}/pdf/")
+    assert r.status_code == 200 and r.content[:4] == b"%PDF"
+
+
+def test_mouvement_stock_ecran(client, demo_complete):
+    a = Article.objects.get(ref="15600")
+    connecter(client, "adv@demo.test")
+    client.post(f"/stock/articles/{a.pk}/", {"action": "entree", "quantite": "5"})
+    physique = a.stock.physique
+    a.stock.refresh_from_db()
+    assert a.stock.physique == physique  # ADV : consultation seulement
+    client.logout()
+    connecter(client, "magasin@demo.test")
+    client.post(f"/stock/articles/{a.pk}/", {"action": "entree", "quantite": "5", "motif": "Retour client"})
+    a.stock.refresh_from_db()
+    assert a.stock.physique == physique + 5

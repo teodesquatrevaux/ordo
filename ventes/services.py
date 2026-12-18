@@ -117,7 +117,7 @@ def confirmer(commande):
     manques = []
     for ligne in commande.lignes.select_related("article"):
         stock, _ = StockArticle.objects.select_for_update().get_or_create(article=ligne.article)
-        a_reserver = max(min(ligne.quantite, stock.disponible), 0)
+        a_reserver = max(min(ligne.reliquat, stock.disponible), 0)
         if a_reserver < ligne.quantite:
             manques.append(f"{ligne.article.ref} ({a_reserver}/{ligne.quantite})")
         if a_reserver:
@@ -133,6 +133,11 @@ def confirmer(commande):
 
 @transaction.atomic
 def liberer_reservations(commande):
+    """Rend au stock les réservations de la commande, puis les réalloue aux autres commandes en attente.
+    À appeler après avoir sorti la commande des statuts ouverts."""
+    from stock.services import reallouer
+
+    liberes = []
     for ligne in commande.lignes.select_related("article"):
         if ligne.qte_reservee and ligne.article_id:
             stock = StockArticle.objects.select_for_update().get(article=ligne.article)
@@ -140,25 +145,29 @@ def liberer_reservations(commande):
             stock.save()
             ligne.qte_reservee = 0
             ligne.save()
+            liberes.append(ligne.article)
+    for article in liberes:
+        reallouer(article)
 
 
 @transaction.atomic
 def repasser_en_brouillon(commande):
-    if commande.statut != "confirmee":
-        raise ErreurMetier("Seule une commande confirmée (non préparée) peut repasser en brouillon.")
-    liberer_reservations(commande)
+    if commande.statut != "confirmee" or commande.lignes.filter(qte_livree__gt=0).exists():
+        raise ErreurMetier("Seule une commande confirmée, sans BL en préparation ni livraison, peut repasser en brouillon.")
     commande.statut = "brouillon"
     commande.confirmee_le = None
     commande.save()
+    liberer_reservations(commande)
 
 
 @transaction.atomic
 def annuler(commande, motif=""):
-    if commande.statut not in ("brouillon", "confirmee"):
-        raise ErreurMetier("Une commande déjà préparée, expédiée ou facturée ne peut plus être annulée.")
-    liberer_reservations(commande)
+    if commande.statut not in ("brouillon", "confirmee") or commande.lignes.filter(qte_livree__gt=0).exists():
+        raise ErreurMetier("Une commande en préparation, expédiée (même partiellement) ou facturée ne peut plus être annulée : "
+                           "soldez ses reliquats.")
     commande.statut = "annulee"
     commande.save()
+    liberer_reservations(commande)
     if motif:
         enregistrer(commande, "action", message=f"Annulation : {motif}")
 

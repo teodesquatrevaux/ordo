@@ -20,7 +20,8 @@
               title="Arrondir au multiple supérieur">Arrondir : {{ ligne.quantite }} → {{ p.quantite }} pièces, {{ p.lots }} lot{{ p.lots|pluralize }} de {{ p.pack }}</button>
     {% endif %}{% endwith %}
   </td>
-  <td class="num small">{% if ligne.article %}{% with d=ligne.stock_disponible %}<span class="{% if ligne.stock_insuffisant %}text-danger fw-semibold{% endif %}">{{ d }}</span>{% endwith %}{% if ligne.qte_reservee %}<div class="text-secondary">rés. {{ ligne.qte_reservee }}</div>{% endif %}{% endif %}</td>
+  <td class="num small">{% if ligne.article %}{% if ligne.commande.statut == 'brouillon' %}{% with d=ligne.stock_disponible %}<span class="{% if ligne.stock_insuffisant %}text-danger fw-semibold{% endif %}">{{ d }}</span>{% endwith %}
+    {% else %}{% if ligne.qte_livree %}<div>livré {{ ligne.qte_livree }}</div>{% endif %}{% if ligne.qte_soldee %}<div class="text-secondary">soldé {{ ligne.qte_soldee }}</div>{% endif %}{% if ligne.reliquat %}<div>rés. {{ ligne.qte_reservee }}/{{ ligne.reliquat }}</div>{% if ligne.manque %}<div class="text-danger">manque {{ ligne.manque }}</div>{% endif %}{% endif %}{% endif %}{% endif %}</td>
   <td class="num">
     {% if ligne.prix_unitaire_ht is None %}<span class="text-danger">—</span>{% else %}{{ ligne.prix_unitaire_ht|prix }}{% endif %}
     {% if ligne.origine_prix == 'tarif' %}<div class="small text-secondary">tarif client</div>{% endif %}

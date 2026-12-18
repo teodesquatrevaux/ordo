@@ -1,0 +1,48 @@
+{% extends "pdf/base_pdf.html" %}
+{% block corps %}
+{% if bl.statut == 'preparation' %}<div class="projet" style="font-size:48pt">EN PRÉPARATION</div>{% elif bl.statut == 'annule' %}<div class="projet">ANNULÉ</div>{% endif %}
+<div class="entete">
+  <div class="emetteur">
+    {% if societe.logo %}<img src="file://{{ societe.logo.path }}" alt="">{% endif %}
+    <div class="nom">{{ societe.raison_sociale }}</div>
+    <div>{{ societe.adresse }}<br>{{ societe.code_postal }} {{ societe.ville }}</div>
+    <div>{% if societe.telephone %}Tél. {{ societe.telephone }}{% endif %}{% if societe.email %} · {{ societe.email }}{% endif %}</div>
+  </div>
+  <div class="titre-doc">
+    <h1>Bon de livraison</h1>
+    <div><strong>N° {{ bl.numero }}</strong></div>
+    <div>{% if bl.date_expedition %}Expédié le {{ bl.date_expedition|date:"d/m/Y" }}{% else %}Édité le {% now "d/m/Y" %}{% endif %}</div>
+  </div>
+</div>
+<div class="bloc-adresses">
+  <div class="adresse"><div class="lib">Livrer à</div>{% for x in bl.adresse_livraison.splitlines %}{% if forloop.first %}<strong>{{ x }}</strong>{% else %}{{ x }}{% endif %}<br>{% endfor %}</div>
+  <div class="adresse"><div class="lib">Expédition</div>
+    Transporteur : {{ bl.transporteur|default:"—" }}<br>N° de suivi : {{ bl.numero_suivi|default:"—" }}<br>
+    Colis : {{ bl.nb_colis }}{% if bl.poids_kg %} · Poids : {{ bl.poids_kg }} kg{% endif %}</div>
+</div>
+<table class="infos"><tr>
+  <td>Notre commande : <strong>{{ commande.numero }}</strong></td>
+  <td>Votre commande : <strong>{{ commande.ref_client|default:"—" }}</strong> du {{ commande.date_commande|date:"d/m/Y" }}</td>
+  <td>Code client : <strong>{{ commande.client.code }}</strong></td>
+</tr></table>
+<table class="lignes">
+  <thead><tr><th>Référence</th><th>Désignation</th><th class="num">Commandé</th><th class="num">Déjà livré</th><th class="num">Livré ce jour</th><th class="num">Reste à livrer</th></tr></thead>
+  <tbody>{% for l in lignes %}{% with lc=l.ligne_commande %}<tr>
+    <td>{{ lc.article.ref }}</td><td>{{ lc.designation }}{% if lc.article.pack_size > 1 %}<br><span style="font-size:7.5pt;color:#666">Conditionnement : par {{ lc.article.pack_size }}</span>{% endif %}</td>
+    <td class="num">{{ lc.quantite }}</td>
+    <td class="num">{{ l.livre_avant }}</td>
+    <td class="num"><strong>{{ l.quantite }}</strong></td>
+    <td class="num">{{ l.reliquat_apres }}</td>
+  </tr>{% endwith %}{% endfor %}</tbody>
+</table>
+{% if bl.commentaire %}<p style="margin-top:4mm"><strong>Commentaire :</strong> {{ bl.commentaire }}</p>{% endif %}
+<table style="width:100%;margin-top:8mm;border-collapse:collapse"><tr>
+  <td style="width:50%;border:0.3mm solid #bbb;padding:3mm;height:28mm;vertical-align:top;font-size:8pt">Réception (date, nom, signature, cachet) :</td>
+  <td style="width:50%;border:0.3mm solid #bbb;padding:3mm;height:28mm;vertical-align:top;font-size:8pt">Réserves éventuelles :</td>
+</tr></table>
+<div class="mentions">
+  <p>Vérifiez la marchandise à la livraison. En cas d'avarie ou de manquant, portez des réserves précises sur le bon du transporteur
+  et confirmez-les par lettre recommandée dans les trois jours (art. L133-3 du Code de commerce). Le reste à livrer vous sera expédié dès réception.</p>
+  {% if societe.pied_de_page %}<p>{{ societe.pied_de_page }}</p>{% endif %}
+</div>
+{% endblock %}

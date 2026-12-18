@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Reliquats{% endblock %}
+{% block fil %}<a href="{% url 'a_expedier' %}" class="text-secondary small">À expédier</a> / <h1 class="titre-page d-inline">Reliquats et manques</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete"><span class="small text-secondary">Lignes déjà partiellement livrées ou dont le reste à livrer n'est pas couvert par le stock. Une entrée de stock est réservée automatiquement pour ces lignes.</span></div>
+  <table class="table table-hover"><thead><tr><th>Article</th><th>Commande</th><th>Client</th><th>Livraison souhaitée</th><th class="num">Commandé</th><th class="num">Livré</th><th class="num">Reste</th><th class="num">Réservé</th><th class="num">Manque</th><th class="num">Dispo article</th></tr></thead><tbody>
+  {% for l in lignes %}<tr><td><a class="ref" href="{% url 'stock_article' l.article_id %}">{{ l.article.ref }}</a></td><td><a href="{% url 'commande' l.commande_id %}">{{ l.commande.numero }}</a></td><td>{{ l.commande.nom_client }}</td>
+    <td>{{ l.commande.date_livraison|date:"d/m/Y"|default:"—" }}</td><td class="num">{{ l.quantite }}</td><td class="num">{{ l.qte_livree }}</td><td class="num">{{ l.reliquat }}</td><td class="num">{{ l.qte_reservee }}</td>
+    <td class="num {% if l.manque %}text-danger fw-semibold{% endif %}">{{ l.manque }}</td><td class="num">{{ l.article.stock.disponible }}</td></tr>
+  {% empty %}<tr><td colspan="10" class="text-secondary">Aucun reliquat.</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endblock %}

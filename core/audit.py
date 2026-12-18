@@ -24,6 +24,8 @@ AUDITES = {
     "ventes.Commande": {"cree_le", "modifie_le"},
     "ventes.LigneCommande": {"donnees_import"},
     "stock.StockArticle": set(),
+    "expeditions.BonLivraison": {"cree_le"},
+    "expeditions.LigneBL": set(),
 }
 
 

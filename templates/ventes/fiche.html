@@ -9,7 +9,7 @@
       {% if commande.client %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'commande_ar' commande.pk %}" target="_blank">Accusé de réception (PDF){% if commande.statut == 'brouillon' %} — projet{% endif %}</a>{% endif %}
       {% if peut_gerer %}
         {% if commande.statut == 'confirmee' %}<form method="post" action="{% url 'commande_action' commande.pk 'brouillon' %}" class="m-0">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Repasser en brouillon</button></form>{% endif %}
-        {% if commande.statut == 'brouillon' or commande.statut == 'confirmee' %}
+        {% if commande.statut == 'brouillon' or commande.statut == 'confirmee' and not commande.bons_livraison.exists %}
         <button class="btn btn-sm btn-outline-danger" data-bs-toggle="collapse" data-bs-target="#annulation">Annuler la commande</button>
         {% endif %}
       {% endif %}
@@ -34,6 +34,22 @@
   </div>
   {% include "ventes/_lignes.html" %}
 </div>
+
+{% if commande.statut != 'brouillon' and commande.statut != 'annulee' %}
+<div class="carte mb-3">
+  <div class="entete"><strong>Livraisons</strong>
+    <div class="d-flex gap-2">
+      {% if perms.core.gerer_expeditions and commande.statut == 'confirmee' or perms.core.gerer_expeditions and commande.statut == 'partiellement_expediee' %}<form method="post" action="{% url 'bl_creer' commande.pk %}" class="m-0">{% csrf_token %}<input type="hidden" name="suivant" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-primary">Préparer un BL</button></form>{% endif %}
+      {% if peut_gerer or perms.core.gerer_expeditions %}{% if commande.statut == 'partiellement_expediee' %}<button class="btn btn-sm btn-outline-warning" data-bs-toggle="collapse" data-bs-target="#solde">Solder les reliquats</button>{% endif %}{% endif %}
+    </div>
+  </div>
+  <div class="collapse" id="solde"><form method="post" action="{% url 'commande_solder' commande.pk %}" class="d-flex gap-2 p-3 border-bottom bg-light">{% csrf_token %}
+    <input class="form-control form-control-sm" name="motif" placeholder="Motif (ex. le client renonce au reliquat) — journalisé" required><button class="btn btn-sm btn-warning text-nowrap">Solder : le reste ne sera pas livré</button></form></div>
+  <table class="table table-sm"><thead><tr><th>BL</th><th>Statut</th><th>Expédié le</th><th>Transporteur</th><th class="num">Pièces</th><th></th></tr></thead><tbody>
+  {% for b in commande.bons_livraison.all %}<tr><td><a href="{% url 'bl' b.pk %}">{{ b.numero }}</a></td><td>{{ b.get_statut_display }}</td><td>{{ b.date_expedition|date:"d/m/Y"|default:"—" }}</td><td class="small">{{ b.transporteur }} {{ b.numero_suivi }}</td><td class="num">{{ b.total_quantite }}</td><td class="text-end"><a class="small" href="{% url 'bl_pdf' b.pk %}" target="_blank">PDF</a></td></tr>
+  {% empty %}<tr><td colspan="6" class="text-secondary">Aucun bon de livraison.</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endif %}
 
 <div class="row g-3">
   {% if form and commande.statut != 'annulee' %}

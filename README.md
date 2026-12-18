@@ -4,9 +4,9 @@
 contrôle. Il joue le rôle de l'ERP d'un client d'Ordo : **Ordo**, notre produit, lit les commandes reçues par
 email et produit un fichier au format d'import Ordo, que Comptoir reçoit par fichier CSV ou par API REST.
 
-> **État : lot 1 livré** (articles, clients, commandes, import Ordo écran + API, accusé de réception PDF,
-> rôles et droits, journal d'audit). Le stock (mouvements, corrections), les bons de livraison,
-> la facturation et les achats arrivent dans les lots 2 à 4 : voir « Feuille de route ».
+> **État : lots 1 et 2 livrés.** Articles, clients, commandes, import Ordo (écran + API), accusé de réception PDF,
+> rôles et droits, journal d'audit ; stock (mouvements, correction manuelle, réservations, réallocation, alertes),
+> bons de livraison PDF, livraisons partielles et reliquats. Facturation (lot 3) et achats (lot 4) à venir.
 
 ## Installation
 
@@ -29,7 +29,7 @@ Mot de passe commun : `demo2026`
 |---|---|---|
 | Administrateur | `admin@demo.test` | tout, dont utilisateurs, droits, société, jetons API |
 | ADV | `adv@demo.test` | articles, clients, commandes, import Ordo, forcer un doublon |
-| Magasin | `magasin@demo.test` | consultation articles, clients, commandes ; stock et expéditions (lot 2) |
+| Magasin | `magasin@demo.test` | stock (entrées, sorties, corrections), bons de livraison ; consultation articles, clients, commandes |
 | Comptabilité | `compta@demo.test` | consultation ; factures et règlements (lot 3) |
 
 Compte technique Ordo pour l'API : `ordo-api@demo.test`. Son jeton de démo,
@@ -45,7 +45,12 @@ Les droits de chaque rôle se modifient dans Administration › Droits par rôle
   Prix, fournisseurs et stocks inventés.
 - 15 clients : les 10 clients des commandes de démo d'Ordo + 5 autres (industriels, ateliers, revendeurs),
   avec adresses, contacts, remises, références propres et noms alternatifs.
-- 3 fournisseurs, 10 commandes manuelles des trois dernières semaines, 1 import Ordo à contrôler.
+- 3 fournisseurs, 10 commandes manuelles des trois dernières semaines (3 expédiées, 1 partiellement avec reliquat,
+  1 BL en préparation, d'autres en attente de stock), 1 import Ordo à contrôler, un réassort et une correction de stock.
+
+Une base créée avant le lot 2 garde ses données (les migrations s'appliquent au démarrage) mais n'a pas cet
+historique logistique ; pour repartir des données de démo complètes : `docker compose down -v && docker compose up --build`
+(efface la base de démo).
 
 Aucun nom réel. Les SIRET commencent par 999 (aucune entreprise réelle) et les emails sont en `.demo.test`.
 
@@ -148,6 +153,40 @@ Réponse `201` (en quelques dizaines de millisecondes, même avec des anomalies)
 Codes de motifs : `ref_inconnue`, `article_inactif`, `qte_vide`, `qte_invalide`, `conditionnement`, `prix_vide`,
 `prix_absent`, `prix_invalide` (bloquants) ; `ecart_prix` (alerte).
 
+## Stock
+
+Dépôt unique. **Disponible = physique − réservé.**
+
+- **Réservation** à la confirmation de la commande, ligne par ligne, dans la limite du disponible (partielle sinon).
+- **Réallocation automatique** : toute entrée de stock (entrée manuelle, correction à la hausse, annulation
+  d'une commande, reliquat soldé) est réservée pour les commandes en attente, par date de livraison souhaitée la plus
+  proche, puis ordre de confirmation.
+- **Entrée manuelle** (retour client, réassort hors achats), **sortie manuelle** (casse, échantillon), limitée au
+  disponible : on ne sort pas à la main du stock réservé.
+- **Correction après comptage** (pas de module d'inventaire) : motif obligatoire. Si le physique ne couvre plus les
+  réservations, les commandes les moins prioritaires perdent la leur.
+- Chaque mouvement est historisé (type, quantité signée, stock après, document, motif, utilisateur). Le physique ne
+  peut jamais devenir négatif.
+- Écrans : état du stock (filtres sous le seuil, ruptures, réservé > physique ; valeur au prix d'achat), fiche stock
+  d'un article (mouvements, commandes en attente), journal des mouvements.
+
+## Expéditions
+
+- **À expédier** : commandes confirmées ou partiellement expédiées, triées par date de livraison souhaitée, avec leur
+  couverture par le stock (complète, partielle, en attente) et les retards.
+- **Bon de livraison** (pas de bon de préparation distinct) : « Préparer le BL » crée le BL **en préparation**, qui sert
+  de document de préparation imprimable. La quantité proposée est le reste à livrer couvert par la réservation ; le
+  magasin l'ajuste (0 à reste à livrer), saisit transporteur, suivi, colis, poids, puis **valide l'expédition** : sortie
+  de stock (mouvement « expédition » rattaché au BL), réservation consommée, quantités livrées mises à jour.
+- **Livraisons partielles et reliquats** : ce qui n'est pas expédié reste à livrer et sera réservé dès l'arrivée du
+  stock. Un seul BL en préparation à la fois par commande. Écran « Reliquats » : lignes partiellement livrées ou non
+  couvertes, avec le manque.
+- **Solder les reliquats** (ADV ou magasin, motif obligatoire, journalisé) quand le client renonce au reste.
+- **Statuts** : confirmée → en préparation (BL en cours) → partiellement expédiée → expédiée.
+  Une commande en préparation ou déjà livrée ne peut plus être annulée ni repasser en brouillon.
+- **BL PDF** sans prix : commandé, déjà livré, livré ce jour, reste à livrer, cadre de réception et de réserves
+  (art. L133-3 du Code de commerce).
+
 ## Import du catalogue articles
 
 Articles › Importer le catalogue CSV, colonnes `ref,designation,family,page,pack_info,pack_size,verification`.
@@ -160,8 +199,18 @@ jamais les prix, la TVA, le fournisseur ni le statut.
 docker compose run --rm -e SKIP_INIT=1 web pytest
 ```
 
-48 tests :
-- import Ordo, un test par fichier d'exemple, plus : formats rejetés, point décimal, dates françaises, alias et
+72 tests :
+- import Ordo, un test par fichier d'exemple, plus : formats rejetés (dont lignes au mauvais nombre de colonnes),
+  point décimal, dates françaises, alias et noms alternatifs appris, doublon forcé et audité, 300 lignes en moins de 2 s ;
+- tarifs et remises, totaux et TVA, numérotation continue ;
+- stock : entrées, sorties limitées au disponible, corrections (reprise des réservations), réallocation par priorité,
+  physique jamais négatif ;
+- expéditions : livraison complète, partielle puis reliquat, quantités ajustées, expédition au-delà du réservé,
+  annulation de BL, solde des reliquats, audit du BL ;
+- journal d'audit, import du catalogue ;
+- parcours de tous les écrans pour les 4 rôles (200 / 403), rattachement d'un client depuis l'écran du lot
+  comme le fait le navigateur, URL de retour refusées ;
+- PDF (AR, BL), API (multipart, corps brut, 422, authentification).
   noms alternatifs appris, doublon forcé et audité, 300 lignes en moins de 2 s ;
 - tarifs et remises, totaux et TVA, numérotation continue ;
 - réservation de stock : partielle, libérée à l'annulation ;
@@ -192,6 +241,17 @@ Choix pris pendant le lot 1, validés le 18/12/2026 :
 - **AR d'un brouillon** : possible, marqué « PROJET » ;
 - **« Repasser en brouillon »** : possible tant que la commande n'est pas en préparation (libère les réservations).
 
+Choix pris pendant le lot 2, à valider :
+- **réallocation automatique** des entrées de stock aux commandes en attente (priorité : date de livraison souhaitée,
+  puis ordre de confirmation) ;
+- **sortie manuelle limitée au disponible** ; une correction à la baisse reprend les réservations les moins prioritaires ;
+- **BL en préparation = document de préparation** ; un seul BL en préparation par commande ; un BL expédié n'est plus
+  modifiable ni annulable (un retour passera par une entrée de stock, puis par un avoir au lot 3) ;
+- **expédier plus que réservé** est permis s'il y a du disponible libre, jamais au-delà du reste à livrer ;
+- **BL sans prix**, lignes à 0 conservées pour montrer le reste à livrer ;
+- **solder les reliquats** possible seulement après une première livraison (sinon : annuler la commande) ;
+- **commande en retard** = date de livraison souhaitée dépassée avec un reste à livrer.
+
 ## Architecture
 
 | Dossier | Rôle |
@@ -200,7 +260,8 @@ Choix pris pendant le lot 1, validés le 18/12/2026 :
 | `catalogue/` | familles, articles, import du catalogue |
 | `tiers/` | clients (adresses, contacts, remises, alias, noms alternatifs), fournisseurs |
 | `ventes/` | commandes et lignes, tarifs, contrôles, confirmation, AR PDF |
-| `stock/` | stock par article, réservations, mouvements |
+| `stock/` | stock par article, mouvements, réservations, réallocation |
+| `expeditions/` | bons de livraison, livraisons partielles, reliquats, BL PDF |
 | `imports/` | import Ordo : lecture CSV, rapprochement, lots, écran de contrôle, API |
 | `templates/` | interface (Django + Bootstrap + htmx, sans CDN) et gabarits PDF (WeasyPrint) |
 
@@ -216,9 +277,6 @@ chauffé au démarrage de gunicorn (`--preload`), avant la création des workers
 
 ## Feuille de route
 
-- **Lot 2 – Stock et expéditions** : état du stock, mouvements, entrées et sorties, correction manuelle (pas
-  d'inventaire), alertes de seuil, bons de livraison PDF (sans bon de préparation distinct), livraisons
-  partielles et reliquats, statuts expédiée et partiellement expédiée.
 - **Lot 3 – Facturation** : factures et avoirs PDF avec mentions légales, numérotation continue, règlements
   (un règlement = une facture), impayés et retards, export comptable CSV, statuts facturée et soldée.
 - **Lot 4 – Achats et pilotage** : commandes fournisseurs, réceptions qui font entrer le stock, tableau de bord

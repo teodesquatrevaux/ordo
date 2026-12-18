@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% load erp %}
+{% block titre %}Bons de livraison{% endblock %}
+{% block fil %}<h1 class="titre-page">Bons de livraison</h1>{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <div class="entete"><form class="d-flex gap-2 flex-wrap" method="get">
+    <input class="form-control form-control-sm" style="width:240px" name="q" value="{{ request.GET.q }}" placeholder="N° BL, commande, client, suivi">
+    <select class="form-select form-select-sm" style="width:170px" name="statut"><option value="">Tous statuts</option>{% for v, l in statuts %}<option value="{{ v }}" {% if request.GET.statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <input type="date" class="form-control form-control-sm" style="width:140px" name="du" value="{{ request.GET.du }}" title="Expédié du">
+    <input type="date" class="form-control form-control-sm" style="width:140px" name="au" value="{{ request.GET.au }}" title="au">
+    <button class="btn btn-sm btn-outline-primary">Filtrer</button></form></div>
+  <table class="table table-hover"><thead><tr><th>BL</th><th>Commande</th><th>Client</th><th>Statut</th><th>Expédié le</th><th>Transporteur</th><th class="num">Colis</th><th class="num">Pièces</th><th></th></tr></thead><tbody>
+  {% for b in page %}<tr><td><a href="{% url 'bl' b.pk %}">{{ b.numero }}</a></td><td><a href="{% url 'commande' b.commande_id %}">{{ b.commande.numero }}</a></td><td>{{ b.commande.nom_client }}</td>
+    <td>{% if b.statut == 'expedie' %}<span class="badge text-bg-success">Expédié</span>{% elif b.statut == 'preparation' %}<span class="badge text-bg-info">En préparation</span>{% else %}<span class="badge text-bg-secondary">Annulé</span>{% endif %}</td>
+    <td>{{ b.date_expedition|date:"d/m/Y"|default:"—" }}</td><td class="small">{{ b.transporteur }} {{ b.numero_suivi }}</td><td class="num">{{ b.nb_colis }}</td><td class="num">{{ b.total_quantite }}</td>
+    <td class="text-end"><a class="small" href="{% url 'bl_pdf' b.pk %}" target="_blank">PDF</a></td></tr>
+  {% empty %}<tr><td colspan="9" class="text-secondary">Aucun BL.</td></tr>{% endfor %}</tbody></table>
+  {% include "_pagination.html" %}
+</div>
+{% endblock %}

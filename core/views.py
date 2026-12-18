@@ -47,6 +47,20 @@ def tableau_de_bord(request):
             derniers_lots=LotImport.objects.all()[:5],
             nb_brouillons=brouillons.count(),
         )
+    if u.has_perm("core.gerer_expeditions") or u.has_perm("core.voir_stock"):
+        from expeditions.models import BonLivraison
+        from stock.services import STATUTS_OUVERTS
+        ouvertes = Commande.objects.filter(statut__in=STATUTS_OUVERTS).prefetch_related("lignes")
+        pretes, retards = 0, 0
+        for c in ouvertes:
+            lignes = list(c.lignes.all())
+            if c.statut != "en_preparation" and any(min(l.reliquat, l.qte_reservee) > 0 for l in lignes):
+                pretes += 1
+            if c.date_livraison and c.date_livraison < aujourd_hui and any(l.reliquat for l in lignes):
+                retards += 1
+        ctx.update(logistique=True, nb_a_expedier=pretes, nb_retards=retards,
+                   bl_en_preparation=BonLivraison.objects.filter(statut="preparation").select_related("commande", "commande__client"),
+                   expedies_jour=BonLivraison.objects.filter(statut="expedie", date_expedition=aujourd_hui).count())
     if u.has_perm("core.voir_stock") or u.has_perm("core.voir_articles"):
         alertes = (Article.objects.filter(actif=True).select_related("stock")
                    .filter(stock__physique__lte=F("stock__reserve") + F("seuil_alerte")).order_by("ref"))
